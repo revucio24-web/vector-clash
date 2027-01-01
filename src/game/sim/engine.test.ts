@@ -2408,3 +2408,61 @@ test('procedural cinema battle music and ambience degrade safely in headless env
     synth.dispose();
   }, 'SoundSynth battle music controls must never throw without Web Audio');
 });
+
+test('dynamic camera zooms in on close mobile fights, zooms out on distance, and follows fighters to arena edges', async () => {
+  const { computeDynamicCameraFraming } = await import('../three/cameraFraming');
+  const visibleHalfWidth = (posZ: number, fov: number, aspect: number) =>
+    posZ * Math.tan(((fov * Math.PI) / 180) * 0.5) * aspect;
+
+  // 1. Portrait smartphone (390x844, aspect ~0.46): close fight zooms in sharply so fighters are big & readable
+  const phonePortraitClose = computeDynamicCameraFraming({
+    f0x: -0.7, f0y: 0, f0vx: 0,
+    f1x: 0.7, f1y: 0, f1vx: 0,
+    aspect: 0.46, stageHalfW: 13.0, isSlowMo: false, cameraZoomPulse: 0,
+  });
+  const phonePortraitFar = computeDynamicCameraFraming({
+    f0x: -4.8, f0y: 0, f0vx: 0,
+    f1x: 4.8, f1y: 0, f1vx: 0,
+    aspect: 0.46, stageHalfW: 13.0, isSlowMo: false, cameraZoomPulse: 0,
+  });
+  assert.ok(phonePortraitClose.posZ <= 14.0, `portrait close fight must zoom in closely (got z=${phonePortraitClose.posZ.toFixed(2)})`);
+  assert.ok(
+    phonePortraitFar.posZ > phonePortraitClose.posZ + 8.0,
+    `portrait distant fight must zoom out smoothly (${phonePortraitFar.posZ.toFixed(2)} > ${phonePortraitClose.posZ.toFixed(2)})`,
+  );
+  const farVisHalfW = visibleHalfWidth(phonePortraitFar.posZ, phonePortraitFar.fov, 0.46);
+  assert.ok(farVisHalfW > 5.4, `both distant fighters at +-4.8m must stay inside portrait frustum (halfW=${farVisHalfW.toFixed(2)})`);
+
+  // 2. Landscape smartphone (844x390, aspect ~2.16): close fight zooms in tightly, far fight zooms out
+  const phoneLandscapeClose = computeDynamicCameraFraming({
+    f0x: -0.8, f0y: 0, f0vx: 0,
+    f1x: 0.8, f1y: 0, f1vx: 0,
+    aspect: 2.16, stageHalfW: 13.0, isSlowMo: false, cameraZoomPulse: 0,
+  });
+  const phoneLandscapeFar = computeDynamicCameraFraming({
+    f0x: -7.5, f0y: 0, f0vx: 0,
+    f1x: 7.5, f1y: 0, f1vx: 0,
+    aspect: 2.16, stageHalfW: 13.0, isSlowMo: false, cameraZoomPulse: 0,
+  });
+  assert.ok(phoneLandscapeClose.posZ <= 7.2, `landscape close fight must zoom in tightly (got z=${phoneLandscapeClose.posZ.toFixed(2)})`);
+  assert.ok(phoneLandscapeFar.posZ > phoneLandscapeClose.posZ + 3.0, 'landscape distant fight must zoom out');
+
+  // 3. Edge tracking: fighting near the far right/left arena rim (+11.2m / +12.6m) follows fighters cleanly!
+  const edgeRight = computeDynamicCameraFraming({
+    f0x: 11.2, f0y: 0, f0vx: 0,
+    f1x: 12.6, f1y: 0, f1vx: 0,
+    aspect: 0.46, stageHalfW: 13.0, isSlowMo: false, cameraZoomPulse: 0,
+  });
+  assert.ok(edgeRight.lookX >= 11.5, `camera must follow fighters to the right arena edge instead of stalling at 6.4 (got lookX=${edgeRight.lookX.toFixed(2)})`);
+  const edgeHalfW = visibleHalfWidth(edgeRight.posZ, edgeRight.fov, 0.46);
+  assert.ok(
+    Math.abs(12.6 - edgeRight.lookX) < edgeHalfW - 0.5 && Math.abs(11.2 - edgeRight.lookX) < edgeHalfW - 0.5,
+    'both edge fighters must remain clearly inside visible viewport on portrait phone',
+  );
+  const edgeLeft = computeDynamicCameraFraming({
+    f0x: -12.4, f0y: 0, f0vx: 0,
+    f1x: -11.0, f1y: 0, f1vx: 0,
+    aspect: 0.46, stageHalfW: 13.0, isSlowMo: false, cameraZoomPulse: 0,
+  });
+  assert.ok(edgeLeft.lookX <= -11.4, `camera must follow fighters to the left arena edge (got lookX=${edgeLeft.lookX.toFixed(2)})`);
+});

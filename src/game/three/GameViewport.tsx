@@ -37,6 +37,7 @@ import {
   VfxLevel,
 } from '../sim/types';
 import { buildArenaScene } from './arenaScene';
+import { computeDynamicCameraFraming } from './cameraFraming';
 import { createStickmanRig, StickmanRig } from './stickmanRig';
 import { createArenaTextures } from './textures';
 
@@ -494,11 +495,24 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         ensureRigsMatch();
       };
       stateRef.current.resetCamera = () => {
-        const pBoost = camera.aspect < 1.15
-          ? THREE.MathUtils.clamp(1.22 / Math.max(0.42, camera.aspect), 1, 2.55)
-          : 1;
-        camera.position.set(0, 2.8 + (pBoost - 1) * 0.75, 13.0 * pBoost);
-        _camLookCurrent.set(0, 1.65 - (pBoost - 1) * 0.32, 0);
+        const sim = stateRef.current.sim;
+        const framing = computeDynamicCameraFraming({
+          f0x: sim.fighters[0].x,
+          f0y: sim.fighters[0].y,
+          f0vx: 0,
+          f1x: sim.fighters[1].x,
+          f1y: sim.fighters[1].y,
+          f1vx: 0,
+          aspect: camera.aspect,
+          stageHalfW: getArenaHalfWidth(sim.stage.theme),
+          isSlowMo: false,
+          cameraZoomPulse: 0,
+          isTitleDemo: stateRef.current.phase === 'title',
+        });
+        camera.fov = framing.fov;
+        camera.updateProjectionMatrix();
+        camera.position.set(framing.posX, framing.posY, framing.posZ);
+        _camLookCurrent.set(framing.lookX, framing.lookY, 0);
         camera.lookAt(_camLookCurrent);
       };
       stateRef.current.resetCamera();
@@ -1465,40 +1479,36 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
           projHitBoxPool[pBoxIdx].visible = false;
         }
 
-        // Dynamic cinematic anime camera framing + momentum Dutch tilt + FOV punch + portrait mobile framing
-        let targetFov = 42;
-        let targetRoll = 0;
-        const portraitBoost = camera.aspect < 1.15
-          ? THREE.MathUtils.clamp(1.22 / Math.max(0.42, camera.aspect), 1, 2.55)
-          : 1;
-        if (stateRef.current.phase === 'title') {
-          const demoMidX = THREE.MathUtils.clamp((f0.x + f1.x) * 0.36, -2.6, 2.6);
-          const demoMidY = THREE.MathUtils.clamp((f0.y + f1.y) * 0.25 + 1.62, 1.45, 2.8);
-          _camTargetPos.set(demoMidX + Math.sin(totalTime * 0.28) * 1.4, demoMidY + 0.65, 12.2 * portraitBoost);
-          _camTargetLook.set(demoMidX, demoMidY - 0.1, 0);
-          targetRoll = THREE.MathUtils.clamp((f0.vx + f1.vx) * 0.0014, -0.025, 0.025);
-        } else {
-          const isSlowMo = sim.slowMoFrames > 0;
-          const stageHalfW = getArenaHalfWidth(sim.stage.theme);
-          const maxCamX = Math.min(6.4, Math.max(4.5, stageHalfW * 0.48));
-          const midX = THREE.MathUtils.clamp((f0.x + f1.x) * 0.5, -maxCamX, maxCamX);
-          const midY = THREE.MathUtils.clamp((f0.y + f1.y) * 0.5 + 1.35, 1.3, 4.6);
-          const slowZoom = isSlowMo ? 2.65 : 0;
-          const baseZ = THREE.MathUtils.clamp(9.0 + Math.abs(f0.x - f1.x) * 0.58 - sim.cameraZoomPulse * 3.4 - slowZoom, 6.4, 18.0);
-          const desiredZ = baseZ * portraitBoost;
-          _camTargetPos.set(midX, midY + (isSlowMo ? 0.8 : 1.12) + (portraitBoost - 1) * 0.8, desiredZ);
-          _camTargetLook.set(midX, midY + (isSlowMo ? -0.12 : 0) - (portraitBoost - 1) * 0.35, 0);
-          targetFov = THREE.MathUtils.clamp(42 - sim.cameraZoomPulse * 6.4 - (isSlowMo ? 4.2 : 0), 32, 42);
-          const momentumTilt = THREE.MathUtils.clamp((f0.vx + f1.vx) * 0.0022, -0.042, 0.042);
-          const dramaTilt = isSlowMo ? (f0.x <= f1.x ? 0.048 : -0.048) : 0;
-          targetRoll = momentumTilt + dramaTilt;
-        }
-        const damp = 1 - Math.exp(-9.2 * dt);
-        camera.position.lerp(_camTargetPos, damp);
-        _camLookCurrent.lerp(_camTargetLook, damp);
+        // Frustum-accurate dynamic camera: zooms IN on close fights (crisp on phones!), zooms OUT on distance,
+        // and follows fighters cleanly all the way to the arena edges in 2.5D perspective!
+        const framing = computeDynamicCameraFraming({
+          f0x: f0.x,
+          f0y: f0.y,
+          f0vx: f0.vx,
+          f1x: f1.x,
+          f1y: f1.y,
+          f1vx: f1.vx,
+          aspect: camera.aspect,
+          stageHalfW: getArenaHalfWidth(sim.stage.theme),
+          isSlowMo: sim.slowMoFrames > 0,
+          cameraZoomPulse: sim.cameraZoomPulse,
+          isTitleDemo: stateRef.current.phase === 'title',
+          totalTime,
+        });
+        _camTargetPos.set(framing.posX, framing.posY, framing.posZ);
+        _camTargetLook.set(framing.lookX, framing.lookY, 0);
+        const targetFov = framing.fov;
+        const targetRoll = framing.roll;
+
+        const panDamp = 1 - Math.exp(-10.5 * dt);
+        const zoomDamp = 1 - Math.exp(-7.2 * dt);
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, _camTargetPos.x, panDamp);
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, _camTargetPos.y, panDamp);
+        camera.position.z = THREE.MathUtils.lerp(camera.position.z, _camTargetPos.z, zoomDamp);
+        _camLookCurrent.lerp(_camTargetLook, panDamp);
         camRoll = THREE.MathUtils.lerp(camRoll, targetRoll, 1 - Math.exp(-7.5 * dt));
         if (Math.abs(camera.fov - targetFov) > 0.05) {
-          camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, damp);
+          camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, zoomDamp);
           camera.updateProjectionMatrix();
         }
         if (bloomPass) {
