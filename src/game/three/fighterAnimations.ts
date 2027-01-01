@@ -2405,8 +2405,14 @@ export function computeFighterPose(
       break;
     }
     case 'run': {
-      out.blendSpeed = isSketchFrame ? 0 : s.weaponDropped ? 28 : 22;
-      computeRunPose(out, s.archetype, animTime, animWalk, s.vx, s.weaponDropped);
+      const isHyperRun = s.weaponDropped || (s.awakeningFrames ?? 0) > 0;
+      out.blendSpeed = isSketchFrame ? 0 : isHyperRun ? 30 : 22;
+      computeRunPose(out, s.archetype, animTime, animWalk, s.vx, isHyperRun);
+      if (isHyperRun && !isSketchFrame) {
+        out.torsoRotZ -= 0.14;
+        out.headRotZ += 0.1;
+        out.pelvisY -= 0.03;
+      }
       break;
     }
     case 'jump':

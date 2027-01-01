@@ -34,6 +34,7 @@ import {
   SimState,
   StageConfig,
   StatModifiers,
+  VfxLevel,
 } from '../sim/types';
 import { buildArenaScene } from './arenaScene';
 import { createStickmanRig, StickmanRig } from './stickmanRig';
@@ -85,6 +86,7 @@ export interface GameViewportHandle {
   ) => void;
   setPhase: (phase: GamePhase) => void;
   setMuted: (muted: boolean) => void;
+  setVfxLevel: (level: VfxLevel) => void;
   setShowHitboxes: (show: boolean) => void;
   respawnProps: () => void;
   setTouchHeld: (action: TouchAction, down: boolean) => void;
@@ -104,6 +106,7 @@ interface GameViewportProps {
   initialMode: GameMode;
   initialArchetype: FighterArchetype;
   initialStage: StageConfig;
+  vfxLevel?: VfxLevel;
 }
 
 interface Particle {
@@ -154,6 +157,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       initialMode,
       initialArchetype,
       initialStage,
+      vfxLevel = 'high',
     },
     ref,
   ) {
@@ -172,6 +176,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       speedrunDurationSeconds?: number;
       sim: SimState;
       showHitboxes: boolean;
+      vfxLevel: VfxLevel;
       impactFlash: number;
       reportedEnd: boolean;
       synth: SoundSynth;
@@ -193,6 +198,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       lastMods: { attackMult: 1, defenseMult: 1, speedMult: 1, meterMult: 1, parryBonus: 0, reachMult: 1 },
       sim: createSimState(initialMode, initialArchetype, initialStage.enemyArchetype, initialStage),
       showHitboxes: false,
+      vfxLevel,
       impactFlash: 0,
       reportedEnd: false,
       synth: new SoundSynth(),
@@ -297,6 +303,9 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         callbacksRef.current.onSnapshot(buildHudSnapshot(st.sim, phase, st.showHitboxes, 0));
       },
       setMuted: (m) => stateRef.current.synth.setMuted(m),
+      setVfxLevel: (level) => {
+        stateRef.current.vfxLevel = level;
+      },
       setShowHitboxes: (show) => {
         const st = stateRef.current;
         const allowed = Boolean(getFighterMeta(st.sim.fighters[0].archetype).canSeeHitboxes);
@@ -342,7 +351,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       const renderer = new THREE.WebGLRenderer({ antialias: !isSoftwareGl, powerPreference: 'high-performance' });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 0.88;
+      renderer.toneMappingExposure = 0.94;
       renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
       renderer.shadowMap.enabled = !isSoftwareGl;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -364,9 +373,9 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       );
       camera.position.set(0, 3.2, 13.8);
 
-      const hemi = new THREE.HemisphereLight(0xbae6fd, 0x334155, 0.62);
+      const hemi = new THREE.HemisphereLight(0xbae6fd, 0x334155, 0.72);
       scene.add(hemi);
-      const keyLight = new THREE.DirectionalLight(0xffe4b5, 1.72);
+      const keyLight = new THREE.DirectionalLight(0xffe4b5, 1.82);
       keyLight.position.set(-7, 14, 10);
       keyLight.castShadow = !isSoftwareGl;
       keyLight.shadow.mapSize.set(isSoftwareGl ? 1024 : 2048, isSoftwareGl ? 1024 : 2048);
@@ -374,9 +383,12 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       keyLight.shadow.camera.top = 12; keyLight.shadow.camera.bottom = -4;
       keyLight.shadow.bias = -0.0006; keyLight.shadow.normalBias = 0.045;
       scene.add(keyLight);
-      const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.0);
+      const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.15);
       rimLight.position.set(8, 8, -10);
       scene.add(rimLight);
+      const deckBounceLight = new THREE.DirectionalLight(0xfde68a, 0.28);
+      deckBounceLight.position.set(0, -6, 6);
+      scene.add(deckBounceLight);
 
       // Restrained dynamic combat impact point light (subtle bounce onto fighters & deck without blinding glare)
       const impactLight = new THREE.PointLight(0xffb347, 0, 12, 1.7);
@@ -689,10 +701,16 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       const hitMesh1 = makeBox(0xef4444, 15);
       const projHitBoxPool = Array.from({ length: 12 }, () => makeBox(0xf59e0b, 14));
 
+      const getVfxScale = () => {
+        const lvl = stateRef.current.vfxLevel;
+        return lvl === 'low' ? 0.3 : lvl === 'medium' ? 0.65 : 1.0;
+      };
+
       const spawnBurst = (x: number, y: number, count: number, hex: number, sMin: number, sMax: number, sb: number) => {
+        const vScale = getVfxScale();
         const spamDamp = 1 / (1 + vfxSpamHeat * 0.55);
-        const effCount = Math.max(2, Math.round(count * 0.62 * spamDamp));
-        const effScale = sb * 0.68 * (0.72 + 0.28 * spamDamp);
+        const effCount = Math.max(1, Math.round(count * 0.62 * spamDamp * vScale));
+        const effScale = sb * 0.68 * (0.72 + 0.28 * spamDamp) * (0.65 + 0.35 * vScale);
         for (let i = 0; i < effCount; i++) {
           const p = particles[partCursor]; partCursor = (partCursor + 1) % MAX_PARTICLES;
           const a = Math.random() * Math.PI * 2; const sp = sMin + Math.random() * (sMax - sMin);
@@ -712,9 +730,10 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         sMax: number,
         sb: number,
       ) => {
+        const vScale = getVfxScale();
         const spamDamp = 1 / (1 + vfxSpamHeat * 0.55);
-        const effCount = Math.max(2, Math.round(count * 0.62 * spamDamp));
-        const effScale = sb * 0.66 * (0.72 + 0.28 * spamDamp);
+        const effCount = Math.max(1, Math.round(count * 0.62 * spamDamp * vScale));
+        const effScale = sb * 0.66 * (0.72 + 0.28 * spamDamp) * (0.65 + 0.35 * vScale);
         const baseAngle = dir >= 0 ? 0.14 : Math.PI - 0.14;
         for (let i = 0; i < effCount; i++) {
           const p = particles[partCursor]; partCursor = (partCursor + 1) % MAX_PARTICLES;
@@ -727,15 +746,19 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       };
 
       const spawnWave = (x: number, y: number, hex: number, maxS: number, dur = 0.24) => {
+        const vScale = getVfxScale();
+        if (vScale <= 0.32 && maxS < 2.2) return;
         const spamDamp = 1 / (1 + vfxSpamHeat * 0.45);
         const slot = shockCursor;
         const sw = shockwaves[slot]; shockCursor = (shockCursor + 1) % MAX_SHOCKWAVES;
         sw.mesh.position.set(x, y, 0.34 + slot * 0.012); sw.mesh.visible = true; sw.mesh.scale.setScalar(0.24);
-        sw.mat.color.setHex(hex); sw.mat.opacity = 0.56 * spamDamp; sw.life = 0; sw.maxLife = dur * 0.85; sw.maxScale = maxS * 0.68;
+        sw.mat.color.setHex(hex); sw.mat.opacity = 0.56 * spamDamp * (0.5 + 0.5 * vScale); sw.life = 0; sw.maxLife = dur * 0.85; sw.maxScale = maxS * 0.68 * (0.65 + 0.35 * vScale);
       };
 
       const spawnImpactCross = (x: number, y: number, hex: number, maxS: number, dur = 0.14, rotBias?: number) => {
-        if (vfxSpamHeat > 2.2 && maxS < 1.3) return; // Skip minor overlapping cross flashes during heavy spam
+        const vScale = getVfxScale();
+        if (vScale <= 0.32 && maxS < 1.6) return;
+        if (vfxSpamHeat > 2.2 && maxS < 1.3) return;
         const spamDamp = 1 / (1 + vfxSpamHeat * 0.4);
         const slot = crossCursor;
         const ic = impactCrossPool[slot];
@@ -746,18 +769,19 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         ic.group.rotation.z = ic.baseRot;
         ic.group.scale.setScalar(0.22);
         ic.accentMat.color.setHex(hex);
-        ic.accentMat.opacity = 0.72 * spamDamp;
-        ic.coreMat.opacity = 0.82 * spamDamp;
+        ic.accentMat.opacity = 0.72 * spamDamp * (0.55 + 0.45 * vScale);
+        ic.coreMat.opacity = 0.82 * spamDamp * (0.55 + 0.45 * vScale);
         ic.life = 0;
         ic.maxLife = dur * 0.85;
-        ic.maxScale = maxS * 0.62;
+        ic.maxScale = maxS * 0.62 * (0.7 + 0.3 * vScale);
       };
 
       const triggerImpactLight = (x: number, y: number, hex: number, intensity: number) => {
+        const vScale = getVfxScale();
         const spamDamp = 1 / (1 + vfxSpamHeat * 0.45);
         impactLight.position.set(x, Math.max(0.6, y), 1.6);
         impactLight.color.setHex(hex);
-        const capped = Math.min(6.8, intensity * 0.34 * spamDamp);
+        const capped = Math.min(6.8, intensity * 0.34 * spamDamp * vScale);
         impactLightIntensity = Math.max(impactLightIntensity, capped);
         impactLight.intensity = impactLightIntensity;
       };
@@ -853,13 +877,36 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
               setFlash(0.24);
               emitCallout('SCHILDBRUCH!', '#22d3ee');
               break;
-            case 'weaponPlant':
-              spawnBurst(ev.x, ev.y + 0.25, 16, 0xfef08a, 3.5, 11, 0.95);
-              spawnWave(ev.x, ev.y + 0.2, 0xfef08a, 2.6, 0.26);
-              triggerImpactLight(ev.x, ev.y + 0.4, 0xfef08a, 9.5);
-              setFlash(0.18);
-              emitCallout('FAUST-MODUS!', '#fef08a');
+            case 'weaponPlant': {
+              const col = archBurstHex(ev.archetype, 0xfef08a);
+              spawnBurst(ev.x, ev.y + 0.35, 22, col, 4.0, 13, 1.05);
+              spawnWave(ev.x, ev.y + 0.25, 0xfef08a, 3.6, 0.32);
+              spawnImpactCross(ev.x, ev.y + 0.4, 0xfef08a, 2.0, 0.24, 0);
+              triggerImpactLight(ev.x, ev.y + 0.45, 0xfef08a, 12.5);
+              setFlash(0.28);
+              emitCallout(ev.label ?? 'FAUST-MODUS!', '#fef08a');
               break;
+            }
+            case 'clutchAwaken': {
+              const col = archBurstHex(ev.archetype, 0xfde047);
+              const hexStr = `#${(col & 0xffffff).toString(16).padStart(6, '0')}`;
+              spawnBurst(ev.x, ev.y, 20, col, 3.8, 12.5, 1.0);
+              spawnWave(ev.x, ev.y, col, 3.4, 0.32);
+              spawnImpactCross(ev.x, ev.y, col, 1.9, 0.22, 0.35);
+              triggerImpactLight(ev.x, ev.y, col, 11.5);
+              setFlash(0.26);
+              emitCallout(ev.label ?? 'OVERDRIVE!', hexStr);
+              break;
+            }
+            case 'perfectDodge': {
+              spawnBurst(ev.x, ev.y, 12, 0x38bdf8, 3.0, 9.5, 0.9);
+              spawnWave(ev.x, ev.y, 0x67e8f9, 2.4, 0.24);
+              spawnImpactCross(ev.x, ev.y, 0x67e8f9, 1.4, 0.16, 0.78);
+              triggerImpactLight(ev.x, ev.y, 0x67e8f9, 8.5);
+              setFlash(0.16);
+              emitCallout(ev.label ?? 'PERFEKT AUSGEWICHEN!', '#67e8f9');
+              break;
+            }
             case 'finisher':
             case 'ko':
             case 'ringOut': {
@@ -1287,6 +1334,12 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
             const tr = sim.traps[i];
             syncBox(projHitBoxPool[pBoxIdx++], { x: tr.x, y: tr.y, w: tr.w, h: tr.h }, 0x38bdf8);
           }
+          for (let i = 0; i < sim.props.length && pBoxIdx < projHitBoxPool.length; i++) {
+            const pr = sim.props[i];
+            if (!pr.broken && pr.heldBy === null && pr.thrownBy !== null && Math.hypot(pr.vx, pr.vy) > 5.5) {
+              syncBox(projHitBoxPool[pBoxIdx++], { x: pr.x, y: pr.y + pr.h * 0.5, w: pr.w, h: pr.h }, 0xf97316);
+            }
+          }
         }
         for (; pBoxIdx < projHitBoxPool.length; pBoxIdx++) {
           projHitBoxPool[pBoxIdx].visible = false;
@@ -1300,8 +1353,8 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
           : 1;
         if (stateRef.current.phase === 'title') {
           const demoMidX = THREE.MathUtils.clamp((f0.x + f1.x) * 0.36, -2.6, 2.6);
-          const demoMidY = THREE.MathUtils.clamp((f0.y + f1.y) * 0.25 + 1.85, 1.65, 3.0);
-          _camTargetPos.set(demoMidX + Math.sin(totalTime * 0.28) * 1.4, demoMidY + 0.72, 12.6 * portraitBoost);
+          const demoMidY = THREE.MathUtils.clamp((f0.y + f1.y) * 0.25 + 1.62, 1.45, 2.8);
+          _camTargetPos.set(demoMidX + Math.sin(totalTime * 0.28) * 1.4, demoMidY + 0.65, 12.2 * portraitBoost);
           _camTargetLook.set(demoMidX, demoMidY - 0.1, 0);
           targetRoll = THREE.MathUtils.clamp((f0.vx + f1.vx) * 0.0014, -0.025, 0.025);
         } else {
@@ -1309,9 +1362,9 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
           const stageHalfW = getArenaHalfWidth(sim.stage.theme);
           const maxCamX = Math.min(6.4, Math.max(4.5, stageHalfW * 0.48));
           const midX = THREE.MathUtils.clamp((f0.x + f1.x) * 0.5, -maxCamX, maxCamX);
-          const midY = THREE.MathUtils.clamp((f0.y + f1.y) * 0.5 + 1.55, 1.5, 4.8);
+          const midY = THREE.MathUtils.clamp((f0.y + f1.y) * 0.5 + 1.35, 1.3, 4.6);
           const slowZoom = isSlowMo ? 2.65 : 0;
-          const baseZ = THREE.MathUtils.clamp(9.4 + Math.abs(f0.x - f1.x) * 0.60 - sim.cameraZoomPulse * 3.55 - slowZoom, 6.8, 18.4);
+          const baseZ = THREE.MathUtils.clamp(9.0 + Math.abs(f0.x - f1.x) * 0.58 - sim.cameraZoomPulse * 3.4 - slowZoom, 6.4, 18.0);
           const desiredZ = baseZ * portraitBoost;
           _camTargetPos.set(midX, midY + (isSlowMo ? 0.8 : 1.12) + (portraitBoost - 1) * 0.8, desiredZ);
           _camTargetLook.set(midX, midY + (isSlowMo ? -0.12 : 0) - (portraitBoost - 1) * 0.35, 0);
@@ -1328,7 +1381,12 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
           camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, damp);
           camera.updateProjectionMatrix();
         }
-        const shake = sim.cameraTrauma * sim.cameraTrauma;
+        if (bloomPass) {
+          bloomPass.strength =
+            stateRef.current.vfxLevel === 'low' ? 0.0 : stateRef.current.vfxLevel === 'medium' ? 0.08 : 0.14;
+        }
+        const shakeScale = stateRef.current.vfxLevel === 'low' ? 0.22 : stateRef.current.vfxLevel === 'medium' ? 0.58 : 1.0;
+        const shake = sim.cameraTrauma * sim.cameraTrauma * shakeScale;
         if (shake > 0.001 && stateRef.current.phase === 'playing') {
           camera.position.x += (Math.random() * 2 - 1) * shake * 0.56;
           camera.position.y += (Math.random() * 2 - 1) * shake * 0.44;

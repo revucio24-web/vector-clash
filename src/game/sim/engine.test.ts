@@ -2070,3 +2070,257 @@ test('10/10 visual clarity (far fog & restrained glows), Pokémon stat radar wit
   }
   assert.equal(p1.state, 'light2', `buffered light pressed during hitstop must cancel into light2 (got ${p1.state})`);
 });
+
+test('all 24 playable characters can grab and throw props (grounded, airborne, single-hold on double_carry, and during cooldown)', () => {
+  for (const meta of FIGHTER_ROSTER) {
+    // 1. Grab + throw with grabPressed (even for double_carry / titan_armor holding only 1 prop!)
+    const sim = createSimState('training', meta.id, 'brawler', createQuickMatchStage(meta.id, 0, 0.1, 'classic', 'wolken_dojo'));
+    clearBanner(sim);
+    const p1 = sim.fighters[0];
+    const p2 = sim.fighters[1];
+    p1.x = -3; p1.y = 0; p1.facing = 1;
+    p2.x = 6; p2.y = 0; p2.facing = -1;
+    // Keep only 1 prop right next to p1 so double_carry tests throwing 1 prop when no 2nd prop is nearby
+    sim.props = [sim.props[0]];
+    const prop = sim.props[0];
+    prop.x = -2.3; prop.y = 0; prop.vx = 0; prop.vy = 0; prop.broken = false; prop.heldBy = null;
+
+    const grabIn = createEmptyInput();
+    grabIn.grabPressed = true;
+    stepSim(sim, grabIn, createEmptyInput());
+    assert.equal(p1.grabbedPropIds.length, 1, `${meta.id} must pick up nearby prop on grabPressed`);
+
+    // Throwing with grabPressed must work immediately even with attackCooldown > 0
+    p1.attackCooldown = 10;
+    const throwIn = createEmptyInput();
+    throwIn.grabPressed = true;
+    const evs = stepSim(sim, throwIn, createEmptyInput());
+    assert.equal(p1.grabbedPropIds.length, 0, `${meta.id} must throw held prop on grabPressed`);
+    assert.equal(prop.heldBy, null, `${meta.id} thrown prop must no longer be held`);
+    assert.equal(prop.thrownBy, 0, `${meta.id} thrown prop must record thrownBy=0`);
+    assert.ok(Math.abs(prop.vx) >= 15, `${meta.id} thrown prop must launch with high velocity (got ${prop.vx})`);
+    assert.ok(evs.some((e) => e.type === 'throw'), `${meta.id} must emit throw event`);
+
+    // 2. Airborne throw with heavyPressed
+    const simAir = createSimState('training', meta.id, 'brawler', createQuickMatchStage(meta.id, 0, 0.1, 'classic', 'wolken_dojo'));
+    clearBanner(simAir);
+    const fAir = simAir.fighters[0];
+    fAir.x = 0; fAir.y = 2.5; fAir.grounded = false; fAir.facing = 1; fAir.attackCooldown = 8;
+    const pAir = simAir.props[0];
+    pAir.heldBy = 0;
+    fAir.grabbedPropId = pAir.id;
+    fAir.grabbedPropIds = [pAir.id];
+    const heavyIn = createEmptyInput();
+    heavyIn.heavyPressed = true;
+    stepSim(simAir, heavyIn, createEmptyInput());
+    assert.equal(fAir.grabbedPropIds.length, 0, `${meta.id} must throw held prop while airborne on heavyPressed`);
+    assert.equal(pAir.thrownBy, 0, `${meta.id} airborne heavy throw must launch prop`);
+  }
+});
+
+test('props and fighters thrown below or beside islands never clip or glitch inside solid island slabs', () => {
+  const testThemes = ['wolken_dojo', 'skizzen_plateau', 'neon_klippe'] as const;
+  for (const theme of testThemes) {
+    const sim = createSimState('quick', 'brawler', 'crimson', createQuickMatchStage('brawler', 0, 0.2, 'classic', theme));
+    clearBanner(sim);
+    const segs = getArenaFloorSegments(theme);
+    const leftSeg = segs[0];
+    const leftRim = leftSeg.x - leftSeg.w * 0.5;
+    const p1 = sim.fighters[0];
+    const prop = sim.props[0];
+
+    // Place fighter hanging below and outside left island rim, facing INWARD toward the island
+    p1.x = leftRim - 1.0;
+    p1.y = -1.8;
+    p1.vx = 0;
+    p1.vy = -1.0;
+    p1.grounded = false;
+    p1.facing = 1;
+    prop.heldBy = 0;
+    p1.grabbedPropId = prop.id;
+    p1.grabbedPropIds = [prop.id];
+
+    // Throw the prop straight toward the underside/side of the island!
+    const throwIn = createEmptyInput();
+    throwIn.heavyPressed = true;
+    stepSim(sim, throwIn, createEmptyInput());
+    assert.equal(prop.heldBy, null, `${theme}: prop must be released on throw`);
+
+    // Simulate 150 frames and assert prop NEVER enters any solid island body or snaps upward onto deck
+    for (let f = 0; f < 150; f++) {
+      if (prop.broken) break;
+      stepSim(sim, createEmptyInput(), createEmptyInput());
+      if (prop.broken) break;
+      assert.ok(prop.y < -0.05, `${theme}: prop thrown below island must never snap up onto deck (y=${prop.y})`);
+      for (const s of segs) {
+        const segLeft = s.x - s.w * 0.5 - prop.w * 0.5 + 0.02;
+        const segRight = s.x + s.w * 0.5 + prop.w * 0.5 - 0.02;
+        const sTop = s.y ?? 0;
+        const insideSolid = prop.y < sTop - 0.04 && prop.x > segLeft && prop.x < segRight;
+        assert.equal(
+          insideSolid,
+          false,
+          `${theme}: prop glitched inside island slab at frame ${f} (x=${prop.x.toFixed(2)}, y=${prop.y.toFixed(2)})`,
+        );
+      }
+    }
+    assert.equal(prop.broken, true, `${theme}: prop thrown below island must fall cleanly to RING_OUT_Y and break instead of bouncing forever`);
+  }
+});
+
+test('all 25 fighters have valid active hitboxes with zero blind spots and thrown props respect invulnerability', () => {
+  const states = ['light1', 'light2', 'light3', 'heavy', 'airAttack', 'grab', 'special', 'finisher'] as const;
+  for (const meta of ALL_FIGHTER_ROSTER) {
+    const sim = createSimState('training', meta.id, 'brawler', createQuickMatchStage('brawler', 0, 0.1));
+    clearBanner(sim);
+    const f = sim.fighters[0];
+    const opp = sim.fighters[1];
+    f.x = 0; f.y = 0; f.facing = 1;
+    opp.x = 0.85; opp.y = 0; opp.facing = -1;
+
+    for (const st of states) {
+      const move = getMoveData(meta.id, st);
+      assert.ok(move, `${meta.id} must define move data for ${st}`);
+      f.state = st;
+      f.stateFrame = move.startup;
+      const hb = getActiveHitbox(f);
+      assert.ok(hb && hb.w > 0 && hb.h > 0, `${meta.id}.${st} must produce positive active hitbox`);
+      assert.ok(Number.isFinite(hb.x) && Number.isFinite(hb.y), `${meta.id}.${st} hitbox coords must be finite`);
+      // Verify active hitbox overlaps close-range standing opponent hurtbox
+      const hurt = getHurtbox(opp);
+      const overlapsX = Math.abs(hb.x - hurt.x) * 2 < hb.w + hurt.w;
+      const overlapsY = Math.abs(hb.y - hurt.y) * 2 < hb.h + hurt.h;
+      assert.ok(overlapsX && overlapsY, `${meta.id}.${st} must connect at close range (0.85m) with no blind spot`);
+    }
+  }
+
+  // Thrown prop must not shatter pointlessly on an invulnerable fighter
+  const simInv = createSimState('training', 'brawler', 'crimson', createQuickMatchStage('brawler', 0, 0.1));
+  clearBanner(simInv);
+  const target = simInv.fighters[1];
+  target.x = 2.0; target.y = 0; target.invulnFrames = 15;
+  const crate = simInv.props[0];
+  crate.x = 1.6; crate.y = 0.8; crate.vx = 18; crate.vy = 0; crate.heldBy = null; crate.thrownBy = 0; crate.broken = false;
+  stepSim(simInv, createEmptyInput(), createEmptyInput());
+  assert.equal(crate.broken, false, 'thrown prop must pass cleanly through invulnerable opponent without breaking');
+});
+
+test('every armed fighter weapon has its own unique synthesized sound profile', async () => {
+  const { getWeaponSoundProfile } = await import('../audio/synth');
+  const armed = ALL_FIGHTER_ROSTER.filter((f) => f.weapon !== 'none');
+  const seenIds = new Set<string>();
+  for (const f of armed) {
+    const profile = getWeaponSoundProfile(f.id);
+    assert.equal(profile.weapon, f.weapon, `${f.id} sound profile must match weapon ${f.weapon}`);
+    assert.equal(seenIds.has(profile.id), false, `weapon ${f.weapon} (${f.id}) must have a unique sound profile id`);
+    seenIds.add(profile.id);
+  }
+  assert.equal(seenIds.size, armed.length, 'all 13 armed fighters must have 13 distinct weapon sound profiles');
+});
+
+test('pressing Carry/Aufheben (grabPressed) without a nearby or held prop never triggers an unwanted attack', () => {
+  for (const arch of ['brawler', 'stormblade', 'yellow', 'ironbot', 'schlaeger', 'anchor_jack', 'volt_whip'] as const) {
+    const sim = createSimState('training', arch, 'crimson', createQuickMatchStage(arch, 0, 0.1));
+    clearBanner(sim);
+    sim.props = [];
+    const p1 = sim.fighters[0];
+    const p2 = sim.fighters[1];
+    p1.x = 0; p1.y = 0; p1.facing = 1;
+    p2.x = 0.85; p2.y = 0; p2.facing = -1;
+
+    const snapNoProp = buildHudSnapshot(sim, 'playing', false);
+    assert.equal(snapNoProp.p1NearProp, false, `${arch}: p1NearProp must be false when no props exist`);
+
+    const grabIn = createEmptyInput();
+    grabIn.grabPressed = true;
+    stepSim(sim, grabIn, createEmptyInput());
+    assert.equal(p1.state, 'idle', `${arch}: pressing Carry/Grab without a prop must stay idle and NEVER attack (got ${p1.state})`);
+    assert.equal(p2.hp, p2.maxHp, `${arch}: pressing Carry/Grab without a prop must deal zero damage`);
+  }
+
+  // Verify p1NearProp turns true when standing next to a grabbable prop
+  const simProp = createSimState('training', 'brawler', 'crimson', createQuickMatchStage('brawler', 0, 0.1));
+  clearBanner(simProp);
+  simProp.fighters[0].x = -3.0;
+  simProp.props[0].x = -2.4;
+  simProp.props[0].y = 0;
+  assert.equal(buildHudSnapshot(simProp, 'playing', false).p1NearProp, true, 'p1NearProp must be true beside a crate');
+});
+
+test('Last-20% Cinematic Awakening triggers brief pause + hyper-speed surge for ALL 25 fighters, Perfect Dodge awards slow-mo & meter, and knockback stays balanced', () => {
+  // 1. Every playable fighter has a unique Last-20% Awakening that pauses briefly & grants hyper-speed!
+  const seenLabels = new Set<string>();
+  for (const meta of ALL_FIGHTER_ROSTER) {
+    const sim = createSimState('quick', 'brawler', meta.id, createQuickMatchStage('brawler', 0, 0.2));
+    clearBanner(sim);
+    const atk = sim.fighters[0];
+    const def = sim.fighters[1];
+    def.hp = Math.floor(def.maxHp * 0.21) + 2; // Drop cleanly into (0, 20%] on single light hit
+    atk.x = 0; def.x = 0.85; atk.facing = 1;
+    atk.state = 'light1';
+    atk.stateFrame = getMoveData('brawler', 'light1')!.startup;
+    const evs = stepSim(sim, createEmptyInput(), createEmptyInput());
+    assert.equal(def.awakened, true, `${meta.id} must awaken at <=20% HP (hp=${def.hp}/${def.maxHp})`);
+    assert.ok(sim.hitstopFrames >= 14, `${meta.id} Awakening must briefly pause game (hitstop=${sim.hitstopFrames})`);
+    assert.ok(def.hasteFrames >= 360, `${meta.id} Awakening must grant hyper-speed surge`);
+    const awakenEv = evs.find((e) => e.type === 'weaponPlant' || e.type === 'clutchAwaken');
+    assert.ok(awakenEv && awakenEv.label, `${meta.id} must emit labeled Awakening event`);
+    seenLabels.add(awakenEv!.label!);
+  }
+  assert.equal(seenLabels.size, ALL_FIGHTER_ROSTER.length, 'every fighter must have their own unique Awakening callout label');
+
+  // 2. Perfect Dodge: dashing with i-frames through an active enemy hitbox grants slow-mo + meter + perfectDodge event
+  const dodgeSim = createSimState('quick', 'brawler', 'crimson', createQuickMatchStage('brawler', 0, 0.2));
+  clearBanner(dodgeSim);
+  const attacker = dodgeSim.fighters[1];
+  const dodger = dodgeSim.fighters[0];
+  attacker.x = 0; attacker.y = 0; attacker.facing = -1;
+  dodger.x = -0.8; dodger.y = 0; dodger.facing = 1;
+  dodger.meter = 10;
+  dodger.state = 'dash';
+  dodger.stateFrame = 2;
+  dodger.invulnFrames = 8;
+  attacker.state = 'light1';
+  attacker.stateFrame = getMoveData('crimson', 'light1')!.startup;
+  const dodgeEvs = stepSim(dodgeSim, createEmptyInput(), createEmptyInput());
+  assert.equal(dodgeEvs.some((e) => e.type === 'perfectDodge'), true, 'evading active strike during dash i-frames must trigger perfectDodge');
+  assert.ok(dodger.meter >= 24, `perfectDodge must award +15 meter (got ${dodger.meter})`);
+  assert.ok(dodgeSim.slowMoFrames >= 10, 'perfectDodge must trigger cinematic slow-mo');
+  assert.equal(dodger.hp, dodger.maxHp, 'perfectDodge must take zero damage');
+
+  // 3. Rebalanced knockback: every light hit has crisp minimum pushback (>=3.4) and heavy/finisher stays capped (<=10.0)
+  const kbSim = createSimState('quick', 'brawler', 'ironbot', createQuickMatchStage('brawler', 0, 0.2));
+  clearBanner(kbSim);
+  kbSim.props = [];
+  kbSim.fighters[0].x = 0; kbSim.fighters[1].x = 0.85; kbSim.fighters[0].facing = 1;
+  kbSim.fighters[0].state = 'light1';
+  kbSim.fighters[0].stateFrame = getMoveData('brawler', 'light1')!.startup;
+  stepSim(kbSim, createEmptyInput(), createEmptyInput());
+  assert.ok(Math.abs(kbSim.fighters[1].vx) >= 3.4 && Math.abs(kbSim.fighters[1].vx) <= 7.2, `light1 pushback must feel crisp and balanced (got vx=${kbSim.fighters[1].vx})`);
+
+  const finSim = createSimState('quick', 'schlaeger', 'flitzer', createQuickMatchStage('schlaeger', 0, 0.2));
+  clearBanner(finSim);
+  finSim.props = [];
+  finSim.fighters[0].x = 0; finSim.fighters[1].x = 0.9; finSim.fighters[0].facing = 1;
+  finSim.fighters[1].hp = 40;
+  finSim.fighters[0].state = 'finisher';
+  finSim.fighters[0].stateFrame = getMoveData('schlaeger', 'finisher')!.startup;
+  stepSim(finSim, createEmptyInput(), createEmptyInput());
+  assert.ok(Math.abs(finSim.fighters[1].vx) >= 5.5 && Math.abs(finSim.fighters[1].vx) <= 10.0, `finisher knockback must be dramatic yet bounded (got vx=${finSim.fighters[1].vx})`);
+});
+
+test('hidden long-term mastery silently grants +5% attack power every 100 wins without UI mention', async () => {
+  const { createDefaultProgress, computePlayerStatModifiers } = await import('./progression');
+  const p0 = createDefaultProgress();
+  p0.totalWins = 99;
+  const m99 = computePlayerStatModifiers(p0);
+  assert.equal(m99.attackMult, 1.0, 'below 100 wins must grant zero veteran bonus');
+
+  const p100 = { ...p0, totalWins: 100 };
+  const m100 = computePlayerStatModifiers(p100);
+  assert.ok(Math.abs(m100.attackMult - 1.05) < 1e-6, `100 wins must silently grant +5% attackMult (got ${m100.attackMult})`);
+
+  const p200 = { ...p0, totalWins: 250 };
+  const m250 = computePlayerStatModifiers(p200);
+  assert.ok(Math.abs(m250.attackMult - 1.10) < 1e-6, `250 wins must silently grant +10% attackMult (got ${m250.attackMult})`);
+});

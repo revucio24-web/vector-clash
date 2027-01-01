@@ -225,8 +225,10 @@ export const MAX_UPGRADE_LEVEL = 5;
 
 // Strictly fair & subtle stat scaling so fights stay skill-based and never turn into one-shots
 export function computePlayerStatModifiers(p: PlayerProgress): StatModifiers {
+  const veteranTiers = Math.floor(Math.max(0, p.totalWins ?? 0) / 100);
+  const veteranBonus = veteranTiers * 0.05;
   return {
-    attackMult: 1 + Math.min(MAX_UPGRADE_LEVEL, p.upgrades.attack) * 0.025,
+    attackMult: 1 + Math.min(MAX_UPGRADE_LEVEL, p.upgrades.attack) * 0.025 + veteranBonus,
     reachMult: 1 + Math.min(MAX_UPGRADE_LEVEL, p.upgrades.reach ?? 0) * 0.03,
     defenseMult: Math.max(0.86, 1 - Math.min(MAX_UPGRADE_LEVEL, p.upgrades.defense) * 0.025),
     speedMult: 1 + Math.min(MAX_UPGRADE_LEVEL, p.upgrades.speed) * 0.02,

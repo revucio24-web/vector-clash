@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getShieldDef, getSkinDef } from '../sim/arsenal';
+import { CHARACTER_VISUAL_SCALE } from '../sim/engine';
 import { getMoveData } from '../sim/frameData';
 import { getFighterMeta, hasFighterAbility } from '../sim/roster';
 import { FighterArchetype, FighterLoadout, FighterState } from '../sim/types';
@@ -35,14 +36,14 @@ function createSmearShader(colorHex: number): THREE.ShaderMaterial {
       uniform float uOpacity;
       varying vec2 vUv;
       void main() {
-        // Razor-thin crescent streak that tapers sharply at both ends
-        float arcFade = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.62, 1.0, vUv.x));
-        float radialFade = smoothstep(0.0, 0.32, vUv.y) * smoothstep(1.0, 0.68, vUv.y);
-        float tip = smoothstep(0.46, 0.94, vUv.x);
-        vec3 col = mix(uColor, vec3(1.0), tip * 0.62);
-        float alpha = pow(arcFade, 1.15) * radialFade * uOpacity;
+        // Cinema anime razor-crescent blade streak with crisp white-hot leading edge
+        float arcFade = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.68, 1.0, vUv.x));
+        float radialFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.7, vUv.y);
+        float leadingEdge = smoothstep(0.54, 0.94, vUv.x) * smoothstep(0.25, 0.72, vUv.y);
+        vec3 col = mix(uColor * 1.06, vec3(1.0, 0.98, 0.92), leadingEdge * 0.74);
+        float alpha = pow(arcFade, 1.08) * radialFade * uOpacity;
         if (alpha < 0.025) discard;
-        gl_FragColor = vec4(col * 0.94, alpha * 0.82);
+        gl_FragColor = vec4(col * 0.96, alpha * 0.86);
       }
     `,
     transparent: true,
@@ -52,28 +53,40 @@ function createSmearShader(colorHex: number): THREE.ShaderMaterial {
   });
 }
 
-function applyStickmanRimShader(mat: THREE.MeshStandardMaterial, rimHex: number, rimStrength = 0.5): void {
+function applyStickmanRimShader(mat: THREE.MeshStandardMaterial, rimHex: number, rimStrength = 0.5): { setAwaken: (v: number) => void } {
   const rimColor = new THREE.Color(rimHex);
+  const awakenUniform = { value: 0.0 };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRimColor = { value: rimColor };
     shader.uniforms.uRimStrength = { value: rimStrength };
+    shader.uniforms.uAwakenBoost = awakenUniform;
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
 uniform vec3 uRimColor;
-uniform float uRimStrength;`,
+uniform float uRimStrength;
+uniform float uAwakenBoost;`,
       )
       .replace(
         '#include <dithering_fragment>',
         `vec3 rimViewDir = normalize(vViewPosition);
-float rim = 1.0 - clamp(abs(dot(normalize(normal), rimViewDir)), 0.0, 1.0);
+vec3 nNorm = normalize(normal);
+float rim = 1.0 - clamp(abs(dot(nNorm, rimViewDir)), 0.0, 1.0);
 float rimFactor = rim * rim * (0.45 + 0.55 * rim);
-gl_FragColor.rgb += uRimColor * rimFactor * uRimStrength;
+// Subtle top-left cinema key highlight wrap for sculpted animated-film depth
+float keyWrap = smoothstep(0.1, 0.85, dot(nNorm, normalize(vec3(-0.45, 0.78, 0.42)))) * 0.08;
+vec3 awakenTint = mix(uRimColor, vec3(1.0, 0.84, 0.35), 0.45);
+gl_FragColor.rgb += uRimColor * rimFactor * uRimStrength + vec3(keyWrap) + awakenTint * rimFactor * uAwakenBoost * 0.58;
 #include <dithering_fragment>`,
       );
   };
-  mat.customProgramCacheKey = () => `stickman_rim_fast_${rimHex}_${rimStrength.toFixed(2)}`;
+  mat.customProgramCacheKey = () => `stickman_rim_fast_cinema_${rimHex}_${rimStrength.toFixed(2)}`;
+  return {
+    setAwaken: (v: number) => {
+      awakenUniform.value = v;
+    },
+  };
 }
 
 function createSeamless3DStroke(
@@ -466,7 +479,7 @@ export function createStickmanRig(
   const isFrostAxe = archetype === 'frost_axe';
   const isOptic = archetype === 'optic_scout';
   const thick = meta.lineThickness;
-  const bodyScale = meta.bodyScale || 1.0;
+  const bodyScale = (meta.bodyScale || 1.0) * CHARACTER_VISUAL_SCALE;
   const hasSkin = skinDef.id !== 'classic';
 
   const baseHex = hasSkin && skinDef.tintHex !== null ? skinDef.tintHex : meta.color;
@@ -534,10 +547,10 @@ export function createStickmanRig(
                 : 0.16,
     envMapIntensity: hasSkin || isNeonGlow || isBoss || isBot ? 0.52 : 0.28,
   });
-  applyStickmanRimShader(
+  const rimCtrl = applyStickmanRimShader(
     coreMat3D,
     accentHex,
-    isBoss ? 0.38 : isNeonGlow || isFrostAxe ? 0.36 : isClockHead || isWhipHunter ? 0.28 : isPirate ? 0.20 : isBot ? 0.30 : 0.26,
+    isBoss ? 0.42 : isNeonGlow || isFrostAxe ? 0.38 : isClockHead || isWhipHunter ? 0.32 : isPirate ? 0.24 : isBot ? 0.34 : 0.3,
   );
 
   const voxelTrimMat = isVoxel
@@ -2375,6 +2388,35 @@ export function createStickmanRig(
                                 ? 0x94a3b8
                                 : 0x38bdf8;
 
+  // Cinema Last-20% Awakening Dual-Ring Energy Aura (sleek, clean, non-blinding!)
+  const awakeningAura = new THREE.Group();
+  const awakenRingMat = new THREE.MeshBasicMaterial({
+    color: smearHex,
+    transparent: true,
+    opacity: 0.46,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const awakenGroundRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 28), awakenRingMat);
+  awakenGroundRing.rotation.x = -Math.PI * 0.5;
+  awakenGroundRing.position.y = 0.05;
+  const awakenBackHalo = new THREE.Mesh(
+    new THREE.RingGeometry(0.56, 0.64, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  awakenBackHalo.position.set(0, 1.05, -0.18);
+  awakeningAura.add(awakenGroundRing, awakenBackHalo);
+  awakeningAura.visible = false;
+  bodyScaleGroup.add(awakeningAura);
+
   // 3 razor-thin layered crescent slash streaks (crisp, non-blinding)
   const smearMat = createSmearShader(smearHex);
   const smearCoreMat = createSmearShader(0xffffff);
@@ -2729,6 +2771,17 @@ export function createStickmanRig(
         const p = 0.92 + Math.sin(time * 16) * 0.18;
         rageAura.scale.set(p, p, 1);
       }
+    }
+
+    const awakenActive = s.hp > 0 && ((s.awakeningFrames ?? 0) > 0 || (s.weaponDropped && s.hasteFrames > 0));
+    awakeningAura.visible = awakenActive;
+    rimCtrl.setAwaken(awakenActive ? 0.72 + Math.sin(time * 14) * 0.22 : 0.0);
+    if (awakenActive) {
+      const pulse = 0.94 + Math.sin(time * 18) * 0.12;
+      awakenGroundRing.scale.set(pulse, pulse, 1);
+      awakenGroundRing.rotation.z = time * 4.5;
+      awakenBackHalo.scale.set(pulse * 1.04, pulse * 1.04, 1);
+      awakenBackHalo.rotation.z = -time * 3.2;
     }
 
     const move = getMoveData(s.archetype, s.state);

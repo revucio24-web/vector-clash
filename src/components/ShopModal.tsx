@@ -115,26 +115,27 @@ export function ShopModal({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-[11px] font-bold">
+            <div className="flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 text-xs font-bold">
               {([
-                ['upgrades', `Upgrades (${UPGRADE_ORDER.length})`, Swords],
-                ['shields', `Schilde (${SHIELD_CATALOG.length})`, Shield],
-                ['rewards', 'Belohnung', Gift],
-              ] as const).map(([id, label, Icon]) => (
+                ['upgrades', 'Upgrades', `Upgrades (${UPGRADE_ORDER.length})`, Swords],
+                ['shields', 'Schilde', `Schilde (${SHIELD_CATALOG.length})`, Shield],
+                ['rewards', 'Bonus', 'Belohnung', Gift],
+              ] as const).map(([id, shortLabel, fullLabel, Icon]) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
-                  className={`relative flex items-center gap-1 rounded-md px-2.5 py-1.5 transition cursor-pointer ${
+                  className={`relative flex items-center gap-1.5 rounded-md px-2.5 py-2 transition cursor-pointer ${
                     tab === id
                       ? 'bg-amber-400 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
+                      : 'text-slate-200 hover:text-white'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{label}</span>
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="sm:hidden">{shortLabel}</span>
+                  <span className="hidden sm:inline">{fullLabel}</span>
                   {id === 'rewards' && rewardBadge > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[9px] text-white">
+                    <span className="absolute -right-1 -top-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] text-white">
                       {rewardBadge}
                     </span>
                   )}
@@ -145,35 +146,35 @@ export function ShopModal({
               type="button"
               onClick={onClose}
               aria-label="Schließen"
-              className="rounded-lg border border-slate-700 bg-slate-900 p-2 text-slate-300 hover:text-white cursor-pointer"
+              className="rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-slate-200 hover:text-white cursor-pointer"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        {/* Body: Live 3D Turntable Preview + Tab Content */}
-        <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
+        {/* Body: Scrollable on mobile | Live 3D Turntable Preview + Tab Content side-by-side on desktop */}
+        <div className="flex flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
           {tab !== 'rewards' && (
-            <div className="flex shrink-0 flex-col justify-between border-b border-slate-800 bg-[#080f1d] p-3.5 md:w-72 md:border-b-0 md:border-r">
+            <div className="flex shrink-0 flex-col justify-between border-b border-slate-800 bg-[#080f1d] p-3.5 md:w-72 md:overflow-y-auto md:border-b-0 md:border-r">
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-cyan-300">
                     Live-Vorschau
                   </span>
-                  <span className="flex items-center gap-1 font-mono text-[9px] text-slate-400">
-                    <RotateCw className="h-2.5 w-2.5" /> Ziehen
+                  <span className="flex items-center gap-1 font-mono text-[11px] text-slate-300">
+                    <RotateCw className="h-3 w-3" /> Ziehen
                   </span>
                 </div>
-                <div className="mt-1 overflow-hidden rounded-xl border border-slate-800 bg-[#0b1528]">
+                <div className="mt-1.5 overflow-hidden rounded-xl border border-slate-800 bg-[#0b1528]">
                   <ShopPreview3D
                     archetype={selectedArchetype}
                     loadout={previewLoadout}
                     poseMode={poseMode}
-                    className="h-44 w-full sm:h-52"
+                    className="h-40 w-full sm:h-52"
                   />
                 </div>
-                <div className="mt-1.5 grid grid-cols-4 gap-1">
+                <div className="mt-2 grid grid-cols-4 gap-1">
                   {([
                     ['idle', 'Idle'],
                     ['run', 'Lauf'],
@@ -184,10 +185,10 @@ export function ShopModal({
                       key={mode}
                       type="button"
                       onClick={() => setPoseMode(mode)}
-                      className={`rounded-md border py-1 font-mono text-[9.5px] font-bold transition cursor-pointer ${
+                      className={`rounded-md border py-1.5 font-mono text-[11px] font-bold transition cursor-pointer ${
                         poseMode === mode
                           ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                          : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-white'
+                          : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-white'
                       }`}
                     >
                       {label}
@@ -196,14 +197,14 @@ export function ShopModal({
                 </div>
 
                 <div className="mt-2.5 text-center">
-                  <div className="font-display text-sm font-bold text-white">{fighterMeta.name}</div>
-                  <div className="mt-0.5 font-mono text-[9.5px]" style={{ color: pShdHex }}>
+                  <div className="font-display text-base font-bold text-white">{fighterMeta.name}</div>
+                  <div className="mt-0.5 font-mono text-xs" style={{ color: pShdHex }}>
                     {getShieldLabel(previewLoadout.shield, language)}
                   </div>
                 </div>
               </div>
 
-              <div className="mt-3 hidden space-y-1.5 border-t border-slate-800/90 pt-3 font-mono text-[9.5px] md:block">
+              <div className="mt-3 hidden space-y-1.5 border-t border-slate-800/90 pt-3 font-mono text-xs md:block">
                 <div>
                   <div className="flex justify-between text-slate-400">
                     <span>Schild-HP (Temp.)</span>
@@ -245,7 +246,7 @@ export function ShopModal({
           )}
 
           {/* Main Grid / Rewards */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="p-4 sm:p-5 md:flex-1 md:overflow-y-auto">
             {tab === 'upgrades' && (
               <div className="space-y-3">
                 <p className="text-xs text-slate-400">
@@ -362,10 +363,10 @@ export function ShopModal({
                               {s.maxShieldHp > 0 ? `${s.maxShieldHp} HP` : 'Basis'}
                             </span>
                           </div>
-                          <div className="mt-2 font-display text-sm font-bold text-white">
+                          <div className="mt-2 font-display text-sm font-bold text-white sm:text-base">
                             {getShieldLabel(s.id, language)}
                           </div>
-                          <div className="mt-0.5 font-mono text-[10px] font-semibold text-cyan-300">
+                          <div className="mt-1 font-mono text-xs font-semibold text-cyan-300">
                             {desc}
                           </div>
                         </div>
@@ -374,7 +375,7 @@ export function ShopModal({
                           type="button"
                           disabled={!owned && !canBuy}
                           onClick={() => onBuyEquipShield(s.id)}
-                          className={`flex w-full items-center justify-center gap-1 rounded-md py-1.5 font-mono text-[11px] font-bold uppercase transition ${
+                          className={`flex w-full items-center justify-center gap-1 rounded-lg py-2 font-mono text-xs font-bold uppercase transition ${
                             equipped
                               ? 'bg-amber-400 text-slate-950 cursor-default'
                               : owned
@@ -459,7 +460,7 @@ export function ShopModal({
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <div className="mt-1 font-mono text-[10px] text-slate-400">
+                          <div className="mt-1 font-mono text-xs text-slate-300">
                             {Math.min(current, m.target)} / {m.target} · +{m.rewardCoins} Coins
                           </div>
                         </div>
@@ -467,7 +468,7 @@ export function ShopModal({
                           type="button"
                           disabled={!done || claimed}
                           onClick={() => onClaimMilestone(m.id)}
-                          className={`shrink-0 rounded-md px-3 py-1.5 font-mono text-[10px] font-bold uppercase ${
+                          className={`shrink-0 rounded-lg px-3.5 py-2 font-mono text-xs font-bold uppercase ${
                             claimed
                               ? 'bg-slate-800 text-slate-500'
                               : done

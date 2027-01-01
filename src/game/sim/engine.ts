@@ -55,6 +55,7 @@ const MAX_FLIGHT_Y = 4.8;
 const SLIDE_SPEED = 13.0;
 const DASH_SPEED = 15.8;
 export const RING_OUT_Y = -5.4;
+export const CHARACTER_VISUAL_SCALE = 0.85;
 
 const DEFAULT_MODS: StatModifiers = {
   attackMult: 1,
@@ -82,9 +83,11 @@ export function getHurtbox(f: FighterState): Rect2D {
   const meta = getFighterMeta(f.archetype);
   const isLow = f.state === 'knockdown';
   const isSlide = f.state === 'slide';
-  // Sliding meaningfully drops hurtbox down to ~52% so fast slides duck cleanly underneath standing strikes!
-  const height = isLow ? 0.56 * meta.bodyScale : isSlide ? meta.hurtH * 0.52 : f.grounded ? meta.hurtH : meta.hurtH * 0.94;
-  const width = isLow ? meta.hurtW * 1.32 : isSlide ? meta.hurtW * 1.12 : meta.hurtW;
+  // Scaled to match CHARACTER_VISUAL_SCALE (0.85) so hurtboxes align 1:1 with the sleeker character silhouettes!
+  const hScale = 0.86;
+  const wScale = 0.9;
+  const height = (isLow ? 0.56 * meta.bodyScale : isSlide ? meta.hurtH * 0.52 : f.grounded ? meta.hurtH : meta.hurtH * 0.94) * hScale;
+  const width = (isLow ? meta.hurtW * 1.32 : isSlide ? meta.hurtW * 1.12 : meta.hurtW) * wScale;
   return { x: f.x, y: f.y + height * 0.5, w: width, h: height };
 }
 
@@ -94,16 +97,16 @@ export function getActiveHitbox(f: FighterState): Rect2D | null {
   if (f.stateFrame < move.startup || f.stateFrame >= move.startup + move.active) return null;
   const sc = getFighterMeta(f.archetype).bodyScale;
   const reach = f.weaponDropped ? 0.92 : (f.reachMult ?? 1);
-  const lowOffset = (f.lowCounterFrames ?? 0) > 0 ? -0.38 * sc : 0;
+  const lowOffset = (f.lowCounterFrames ?? 0) > 0 ? -0.34 * sc : 0;
   // Anchor inner edge to attacker body so reach upgrades extend outward without creating a point-blank blind spot!
-  const baseInner = Math.min(0.36, move.hitboxOffsetX - move.hitboxW * 0.5);
+  const baseInner = Math.min(0.34, move.hitboxOffsetX - move.hitboxW * 0.5);
   const effW = move.hitboxW * sc * reach;
   const effOffsetX = baseInner * sc + effW * 0.5;
   return {
     x: f.x + effOffsetX * f.facing,
-    y: Math.max(f.y + 0.32 * sc, f.y + move.hitboxOffsetY * sc + lowOffset),
+    y: Math.max(f.y + 0.3 * sc, f.y + move.hitboxOffsetY * sc * 0.95 + lowOffset),
     w: effW,
-    h: move.hitboxH * sc,
+    h: move.hitboxH * sc * 0.92,
   };
 }
 
@@ -165,6 +168,9 @@ function createFighter(
     weaponDropped: false,
     droppedWeaponX: 0,
     droppedWeaponY: 0,
+    awakened: false,
+    awakeningFrames: 0,
+    perfectDodgeCooldown: 0,
     jumpPadCooldown: 0,
     ladderCooldown: 0,
     lowCounterFrames: 0,
@@ -626,48 +632,212 @@ function spawnEnergyProjectile(sim: SimState, owner: FighterState): void {
   });
 }
 
+function sanitizeHeldProps(sim: SimState, f: FighterState): void {
+  if (f.grabbedPropIds.length === 0) {
+    f.grabbedPropId = null;
+    return;
+  }
+  const valid: number[] = [];
+  for (const id of f.grabbedPropIds) {
+    const p = sim.props.find((pr) => pr.id === id);
+    if (p && !p.broken && p.heldBy === f.id) {
+      valid.push(id);
+    }
+  }
+  f.grabbedPropIds = valid;
+  f.grabbedPropId = valid.length > 0 ? valid[valid.length - 1] : null;
+}
+
 function findGrabbableProp(sim: SimState, f: FighterState): ArenaProp | null {
+  const sc = getFighterMeta(f.archetype).bodyScale;
+  const fCenterY = f.y + 0.95 * sc;
   let best: ArenaProp | null = null;
-  let bestDist = 1.9;
+  let bestScore = Infinity;
   for (const p of sim.props) {
     if (p.broken || p.heldBy !== null || p.kind === 'glass') continue;
-    const d = Math.hypot(p.x - f.x, p.y + p.h * 0.5 - (f.y + 1.0));
-    if (d < bestDist) { bestDist = d; best = p; }
+    const dx = Math.abs(p.x - f.x);
+    const dy = Math.abs(p.y + p.h * 0.5 - fCenterY);
+    if (dx <= 1.8 * sc + p.w * 0.5 && dy <= 1.35 * sc) {
+      const score = Math.hypot(dx, dy * 0.7);
+      if (score < bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
   }
   return best;
 }
 
-function maybeTriggerWeaponPlant(sim: SimState, f: FighterState): void {
+function throwHeldProp(sim: SimState, f: FighterState): boolean {
+  sanitizeHeldProps(sim, f);
+  if (f.grabbedPropIds.length === 0) return false;
   const meta = getFighterMeta(f.archetype);
-  if (!meta.canDropWeapon || f.weaponDropped || f.hp <= 0 || f.hp > f.maxHp * 0.1) return;
+  const thrownId = f.grabbedPropIds.pop()!;
+  f.grabbedPropId = f.grabbedPropIds.length > 0 ? f.grabbedPropIds[f.grabbedPropIds.length - 1] : null;
+  const prop = sim.props.find((p) => p.id === thrownId);
+  if (!prop || prop.broken) return false;
+
+  const throwPower = hasFighterAbility(meta, 'double_carry') ? 20.5 : 17.5;
+  let spawnX = f.x + f.facing * 0.72;
+  const spawnY = f.y + 1.25;
+  let vx = f.facing * throwPower;
+  let vy = 4.6;
+
+  // Prevent spawning a thrown prop inside a solid island body when throwing below deck level!
+  const segs = getArenaFloorSegments(sim.stage.theme);
+  for (const s of segs) {
+    const sTop = s.y ?? ARENA_FLOOR_Y;
+    if (spawnY < sTop - 0.04) {
+      const segLeft = s.x - s.w * 0.5 - prop.w * 0.5 - 0.06;
+      const segRight = s.x + s.w * 0.5 + prop.w * 0.5 + 0.06;
+      if (spawnX > segLeft && spawnX < segRight) {
+        const pushLeft = f.x <= s.x;
+        spawnX = pushLeft ? segLeft : segRight;
+        if ((pushLeft && vx > 0) || (!pushLeft && vx < 0)) {
+          vx = (pushLeft ? -1 : 1) * throwPower * 0.45;
+          vy = 2.4;
+        }
+      }
+    }
+  }
+
+  prop.heldBy = null;
+  prop.thrownBy = f.id;
+  prop.x = spawnX;
+  prop.y = spawnY;
+  prop.vx = vx;
+  prop.vy = vy;
+  prop.angVel = -Math.sign(vx || f.facing) * 14;
+  prop.grounded = false;
+  enterState(f, 'throw', 'Prop Throw');
+  pushEvent(sim, {
+    type: 'throw',
+    x: prop.x,
+    y: prop.y,
+    dir: Math.sign(vx || f.facing),
+    fighterId: f.id,
+    archetype: f.archetype,
+    propKind: prop.kind,
+  });
+  return true;
+}
+
+export interface AwakeningProfile {
+  label: string;
+  speedMult: number;
+  powerBonus: number;
+  bonusMeter: number;
+  shockPush?: boolean;
+  chillEnemy?: boolean;
+  restoreShield?: boolean;
+}
+
+export const AWAKENING_PROFILES: Record<FighterArchetype, AwakeningProfile> = {
+  stormblade: { label: 'BLITZ-FAUST OVERDRIVE!', speedMult: 1.44, powerBonus: 1.2, bonusMeter: 25, shockPush: true },
+  sunmonk: { label: 'STURM-FAUST ENTFLAMMT!', speedMult: 1.44, powerBonus: 1.2, bonusMeter: 25, shockPush: true },
+  brawler: { label: 'BERSERKER-ZORN!', speedMult: 1.34, powerBonus: 1.22, bonusMeter: 25, shockPush: true },
+  kuro_flash: { label: 'DRACHEN-FOKUS!', speedMult: 1.42, powerBonus: 1.18, bonusMeter: 30 },
+  ink: { label: 'MEISTERWERK-RUSH!', speedMult: 1.36, powerBonus: 1.18, bonusMeter: 30 },
+  pictogram: { label: 'STOPP-GEBOT!', speedMult: 1.32, powerBonus: 1.18, bonusMeter: 25, chillEnemy: true },
+  yellow: { label: 'SCHMIEDE-GLUT!', speedMult: 1.32, powerBonus: 1.22, bonusMeter: 25, shockPush: true },
+  pivot_lance: { label: 'LANZEN-STURM!', speedMult: 1.4, powerBonus: 1.18, bonusMeter: 25 },
+  wind_chakram: { label: 'KLINGEN-ORKAN!', speedMult: 1.42, powerBonus: 1.16, bonusMeter: 30 },
+  pyro_fist: { label: 'INFERNO-MODUS!', speedMult: 1.36, powerBonus: 1.22, bonusMeter: 25, shockPush: true },
+  optic_scout: { label: 'VOLL-ANALYSE!', speedMult: 1.38, powerBonus: 1.18, bonusMeter: 35 },
+  kugel_bauch: { label: 'SUMO-BEBEN!', speedMult: 1.3, powerBonus: 1.2, bonusMeter: 25, shockPush: true },
+  flitzer: { label: 'ÜBERSCHALL!', speedMult: 1.46, powerBonus: 1.15, bonusMeter: 30 },
+  crimson: { label: 'EIS-STURM!', speedMult: 1.38, powerBonus: 1.18, bonusMeter: 25, chillEnemy: true },
+  shadow: { label: 'SCHATTEN-GEIST!', speedMult: 1.44, powerBonus: 1.18, bonusMeter: 30 },
+  ironbot: { label: 'TITAN-ÜBERLAST!', speedMult: 1.28, powerBonus: 1.2, bonusMeter: 25, shockPush: true, restoreShield: true },
+  prism_striker: { label: 'PRISMA-NOVA!', speedMult: 1.38, powerBonus: 1.18, bonusMeter: 30 },
+  frost_axe: { label: 'GLETSCHER-ZORN!', speedMult: 1.32, powerBonus: 1.22, bonusMeter: 25, chillEnemy: true, shockPush: true },
+  boxhandschuh: { label: 'K.O.-INSTINKT!', speedMult: 1.38, powerBonus: 1.22, bonusMeter: 25 },
+  schlaeger: { label: 'GRAND-SLAM-MODUS!', speedMult: 1.38, powerBonus: 1.22, bonusMeter: 25, shockPush: true },
+  chrono_tick: { label: 'ZEIT-OVERDRIVE!', speedMult: 1.42, powerBonus: 1.18, bonusMeter: 30, chillEnemy: true },
+  anchor_jack: { label: 'KRAKEN-WUT!', speedMult: 1.32, powerBonus: 1.22, bonusMeter: 25, shockPush: true },
+  volt_whip: { label: 'DONNER-PEITSCHE!', speedMult: 1.42, powerBonus: 1.18, bonusMeter: 30 },
+  grav_monk: { label: 'SINGULARITÄT!', speedMult: 1.36, powerBonus: 1.18, bonusMeter: 30, shockPush: true },
+  boss_prime: { label: 'OMEGA-ENTFESSELUNG!', speedMult: 1.36, powerBonus: 1.22, bonusMeter: 35, shockPush: true },
+};
+
+function maybeTriggerWeaponPlant(sim: SimState, f: FighterState): void {
+  if (f.hp <= 0 || f.hp > f.maxHp * 0.2 || f.awakened) return;
+  const meta = getFighterMeta(f.archetype);
+  const profile = AWAKENING_PROFILES[f.archetype] ?? AWAKENING_PROFILES.brawler;
+  const opp = sim.fighters[f.id === 0 ? 1 : 0];
   const halfW = getArenaHalfWidth(sim.stage.theme);
   const plantX = Math.max(-halfW + 0.45, Math.min(halfW - 0.45, f.x));
   const plantY = f.grounded && f.y >= 0 ? f.y : ARENA_FLOOR_Y;
-  f.weaponDropped = true;
-  f.droppedWeaponX = plantX;
-  f.droppedWeaponY = plantY;
-  // Brief dramatic pause + weapon-plunge animation + temporary bare-fist surge (~7 seconds)
-  enterState(f, 'weaponPlant', 'Waffe gerammt!');
-  f.vx = 0;
-  f.vy = Math.min(0, f.vy);
-  f.stunFrames = 0;
-  f.ragdollAngle = 0;
-  f.ragdollIntensity = 0;
-  f.invulnFrames = 22;
-  f.hasteFrames = 420;
+
+  f.awakened = true;
+  f.specialCooldown = 0;
+  f.meter = Math.min(100, f.meter + profile.bonusMeter);
+  f.invulnFrames = Math.max(f.invulnFrames, 24);
   f.squashX = 1.28;
   f.squashY = 0.78;
+
+  // Apply unique fighter Awakening pulse (pushback, chrono/frost chill, or shield recharge)
+  if (profile.shockPush && opp.state !== 'ko' && Math.abs(opp.x - f.x) < 3.4 && Math.abs(opp.y - f.y) < 1.8) {
+    const pushDir = opp.x >= f.x ? 1 : -1;
+    opp.vx = pushDir * 7.6;
+    opp.vy = Math.max(opp.vy, 3.2);
+    opp.grounded = false;
+  }
+  if (profile.chillEnemy && opp.state !== 'ko') {
+    opp.slowedFrames = Math.max(opp.slowedFrames, 96);
+  }
+  if (profile.restoreShield && f.maxShieldHp > 0) {
+    f.shieldUsesLeft = Math.min(Math.max(3, f.shieldMaxUses), f.shieldUsesLeft + 1);
+    f.shieldHp = f.maxShieldHp;
+    f.shieldFlashFrames = 14;
+  }
+
+  // Eligible sword/staff masters plunge their weapon into the deck for bare-fist hyper-speed surge!
+  if (meta.canDropWeapon && !f.weaponDropped) {
+    f.weaponDropped = true;
+    f.droppedWeaponX = plantX;
+    f.droppedWeaponY = plantY;
+    enterState(f, 'weaponPlant', 'Waffe gerammt!');
+    f.vx = 0;
+    f.vy = Math.min(0, f.vy);
+    f.stunFrames = 0;
+    f.ragdollAngle = 0;
+    f.ragdollIntensity = 0;
+    f.hasteFrames = 420;
+    f.awakeningFrames = 420;
+    sim.hitstopFrames = Math.max(sim.hitstopFrames, 18);
+    sim.slowMoFrames = Math.max(sim.slowMoFrames, 14);
+    sim.cameraTrauma = Math.min(1, sim.cameraTrauma + 0.56);
+    sim.cameraZoomPulse = Math.max(sim.cameraZoomPulse, 0.82);
+    pushEvent(sim, {
+      type: 'weaponPlant',
+      x: plantX,
+      y: plantY,
+      dir: f.facing,
+      fighterId: f.id,
+      archetype: f.archetype,
+      intensity: 1.2,
+      label: profile.label,
+    });
+    return;
+  }
+
+  // All other fighters trigger their bespoke Last-20% Cinematic Clutch Awakening!
+  f.hasteFrames = Math.max(f.hasteFrames, 360);
+  f.awakeningFrames = 360;
   sim.hitstopFrames = Math.max(sim.hitstopFrames, 16);
-  sim.cameraTrauma = Math.min(1, sim.cameraTrauma + 0.52);
-  sim.cameraZoomPulse = Math.max(sim.cameraZoomPulse, 0.65);
+  sim.slowMoFrames = Math.max(sim.slowMoFrames, 12);
+  sim.cameraTrauma = Math.min(1, sim.cameraTrauma + 0.48);
+  sim.cameraZoomPulse = Math.max(sim.cameraZoomPulse, 0.74);
   pushEvent(sim, {
-    type: 'weaponPlant',
+    type: 'clutchAwaken',
     x: plantX,
-    y: plantY,
+    y: Math.max(0.2, plantY) + 1.0,
     dir: f.facing,
     fighterId: f.id,
     archetype: f.archetype,
     intensity: 1.15,
+    label: profile.label,
   });
 }
 
@@ -742,7 +912,7 @@ function applyDamageAndKnockback(
     }
     defender.hp = sim.mode === 'training' ? Math.max(10, defender.hp - scaledChip) : Math.max(0, defender.hp - scaledChip);
     defender.stunFrames = brokeNow ? blockstun + 8 : blockstun;
-    defender.vx = hitDir * Math.min(6.5, kbX * 0.42);
+    defender.vx = hitDir * Math.max(2.6, Math.min(6.0, kbX * 0.48));
     defender.flashFrames = 3;
     defender.meter = Math.min(100, defender.meter + (shieldReady ? 7 : 5) * defender.meterMult);
     sim.hitstopFrames = Math.max(sim.hitstopFrames, brokeNow ? 6 : Math.max(2, hitstop - 1));
@@ -772,7 +942,11 @@ function applyDamageAndKnockback(
   const isSpammer = attacker.archetype === 'ink';
   const rageActive = hasFighterAbility(metaAtk, 'berserker_rage') && attacker.hp <= attacker.maxHp * 0.45;
   const rageMult = rageActive ? 1.24 : 1.0;
-  const bareFistBoost = attacker.weaponDropped && attacker.hasteFrames > 0 ? 1.18 : 1.0;
+  const awakenProfile = AWAKENING_PROFILES[attacker.archetype];
+  const bareFistBoost =
+    attacker.hasteFrames > 0 && (attacker.weaponDropped || (attacker.awakeningFrames ?? 0) > 0)
+      ? (awakenProfile?.powerBonus ?? 1.18)
+      : 1.0;
   const spamPenalty = !isSpammer && attacker.repeatCount >= 3 ? Math.max(0.55, 1 - (attacker.repeatCount - 2) * 0.14) : 1;
   const comboScale = attacker.archetype === 'shadow' ? 1.0 : Math.max(0.5, 1 - attacker.comboCount * 0.08);
   const rawDamage = Math.max(1, Math.round(damage * comboScale * spamPenalty * metaAtk.powerMult * rageMult * bareFistBoost * attacker.attackMult * defender.defenseMult));
@@ -840,12 +1014,21 @@ function applyDamageAndKnockback(
   const rageKbBoost = rageActive ? 1.12 : 1.0;
   const staleKbScale = !isSpammer && attacker.repeatCount >= 3 ? 0.86 : 1.0;
 
-  // Knockback scales smoothly with missing HP (0.72x at full HP -> 1.08x at low HP) so fighters aren't instantly hurled off at round start
+  // Rebalanced, tactile knockback:
+  // - Smooth HP curve (0.82x at full HP -> 1.10x at critical HP)
+  // - Guaranteed crisp minimum horizontal pushback on every attack (no weak/zero-knockback hits!)
+  // - Fair ceiling (<= 9.8 horizontal, <= 6.4 vertical) so heavy/finisher hits feel dramatic without cheap teleport launches
   const damageTakenRatio = Math.max(0, Math.min(1, 1 - defender.hp / Math.max(1, defender.maxHp)));
-  const healthDamageFactor = 0.72 + damageTakenRatio * 0.36;
-  const scaledKbX = Math.min(10.5, kbX * metaAtk.kbScale * healthDamageFactor * rageKbBoost * weightResist * armorResist * staleKbScale * 0.72);
+  const healthDamageFactor = 0.82 + damageTakenRatio * 0.28;
+  const isHeavyLaunch = triggersRagdoll || isFinisher || kbY >= 4.0;
+  const rawKbX = kbX * metaAtk.kbScale * healthDamageFactor * rageKbBoost * weightResist * armorResist * staleKbScale * (isHeavyLaunch ? 0.78 : 0.84);
+  const minKbX = isHeavyLaunch ? 5.6 : 3.6;
+  const maxKbX = isFinisher ? 9.8 : isHeavyLaunch ? 9.2 : 7.0;
+  const scaledKbX = Math.max(minKbX, Math.min(maxKbX, rawKbX));
   const rawKbY = triggersRagdoll || isFinisher || kbY >= 4.0 || !defender.grounded ? kbY : 0;
-  const scaledKbY = Math.min(7.0, rawKbY * (0.68 + 0.22 * metaAtk.kbScale) * (0.8 + 0.2 * weightResist) * (0.85 + 0.15 * armorResist) * 0.78);
+  const scaledKbY = rawKbY > 0
+    ? Math.max(3.0, Math.min(6.4, rawKbY * (0.72 + 0.2 * metaAtk.kbScale) * (0.84 + 0.16 * weightResist) * (0.88 + 0.12 * armorResist) * 0.8))
+    : 0;
 
   defender.flashFrames = 5;
   defender.meter = Math.min(100, defender.meter + actualDamage * 0.65 * defender.meterMult);
@@ -902,6 +1085,8 @@ function applyDamageAndKnockback(
       defender.ghostHp = defender.maxHp;
       defender.meter = 0;
       defender.weaponDropped = false;
+      defender.awakened = false;
+      defender.awakeningFrames = 0;
       defender.x = layout.spawnX[1];
       defender.y = 2.4;
       defender.vx = 0;
@@ -989,38 +1174,52 @@ function tryTriggerMove(sim: SimState, f: FighterState, target: CombatState): bo
   const isSpammer = f.archetype === 'ink';
   const maxCarry = hasFighterAbility(meta, 'double_carry') || hasFighterAbility(meta, 'titan_armor') ? 2 : 1;
 
+  sanitizeHeldProps(sim, f);
+
+  // Throw held prop(s) cleanly before attackCooldown checks!
+  // - Heavy always throws a held prop (grounded OR airborne).
+  // - Grab picks up a 2nd prop if maxCarry > 1 AND another prop is within reach; otherwise immediately throws!
+  if (f.grabbedPropIds.length > 0 && target === 'heavy') {
+    if (throwHeldProp(sim, f)) return true;
+  }
+
+  if (target === 'grab') {
+    if (f.grabbedPropIds.length < maxCarry) {
+      const prop = findGrabbableProp(sim, f);
+      if (prop) {
+        prop.heldBy = f.id;
+        prop.thrownBy = null;
+        prop.vx = 0;
+        prop.vy = 0;
+        prop.angle = 0;
+        prop.grounded = false;
+        f.grabbedPropIds.push(prop.id);
+        f.grabbedPropId = prop.id;
+        f.squashX = 1.15;
+        f.squashY = 0.88;
+        pushEvent(sim, { type: 'grab', x: prop.x, y: prop.y + prop.h * 0.5, fighterId: f.id, archetype: f.archetype, propKind: prop.kind });
+        return true;
+      }
+    }
+    if (f.grabbedPropIds.length > 0 && throwHeldProp(sim, f)) {
+      return true;
+    }
+    // Pressing Carry/Aufheben MUST NEVER trigger a random lunge/attack when no prop is nearby or held!
+    // Exception: Zeichenmann's signature close-range Sign Freeze Grab when directly beside a live opponent.
+    const oppForFreeze = sim.fighters[f.id === 0 ? 1 : 0];
+    const canSignFreeze =
+      hasFighterAbility(meta, 'grab_freeze') &&
+      oppForFreeze.state !== 'ko' &&
+      Math.abs(oppForFreeze.x - f.x) <= 1.35 &&
+      Math.abs(oppForFreeze.y - f.y) <= 1.2;
+    if (!canSignFreeze) {
+      return false;
+    }
+  }
+
   if (target === 'special' && f.specialCooldown > 0) return false;
   if ((target === 'light1' || target === 'heavy' || target === 'airAttack') && f.attackCooldown > 0) return false;
   if (move && f.meter < move.meterCost) return false;
-
-  // Throw held prop(s) one by one when attacking heavy/throw or grabbing while full!
-  if (f.grabbedPropIds.length > 0 && (target === 'heavy' || (target === 'grab' && f.grabbedPropIds.length >= maxCarry))) {
-    const thrownId = f.grabbedPropIds.pop()!;
-    f.grabbedPropId = f.grabbedPropIds.length > 0 ? f.grabbedPropIds[f.grabbedPropIds.length - 1] : null;
-    const prop = sim.props.find((p) => p.id === thrownId);
-    if (prop && !prop.broken) {
-      prop.heldBy = null; prop.thrownBy = f.id;
-      prop.x = f.x + f.facing * 0.7; prop.y = f.y + 1.25;
-      const throwPower = hasFighterAbility(meta, 'double_carry') ? 20.5 : 17.5;
-      prop.vx = f.facing * throwPower; prop.vy = 4.6; prop.angVel = -f.facing * 14; prop.grounded = false;
-      enterState(f, 'throw', 'Prop Throw');
-      pushEvent(sim, { type: 'throw', x: prop.x, y: prop.y, dir: f.facing, fighterId: f.id, propKind: prop.kind });
-      return true;
-    }
-  }
-
-  // Grab up to maxCarry props (2 for double_carry / titan_armor fighters!)
-  if (target === 'grab' && f.grabbedPropIds.length < maxCarry) {
-    const prop = findGrabbableProp(sim, f);
-    if (prop) {
-      prop.heldBy = f.id; prop.thrownBy = null; prop.vx = 0; prop.vy = 0; prop.angle = 0;
-      f.grabbedPropIds.push(prop.id);
-      f.grabbedPropId = prop.id;
-      f.squashX = 1.15; f.squashY = 0.88;
-      pushEvent(sim, { type: 'grab', x: prop.x, y: prop.y + prop.h * 0.5, fighterId: f.id, propKind: prop.kind });
-      return true;
-    }
-  }
 
   // Rhythmic per-attack cooldowns (crisp short cooldown on normal attacks, larger cooldown on Special)
   if (target === 'light1' || target === 'heavy' || target === 'airAttack' || target === 'special') {
@@ -1100,7 +1299,8 @@ function stepFighter(sim: SimState, f: FighterState, opponent: FighterState, inp
   const slowSkipFrame = f.slowedFrames > 0 && isAttackState(f.state) && sim.frame % 2 === 1;
   if (!slowSkipFrame) {
     f.stateFrame += 1;
-    if (f.weaponDropped && isAttackState(f.state) && sim.frame % 3 === 0) {
+    const isHyperAwakened = (f.weaponDropped || (f.awakeningFrames ?? 0) > 0) && f.hasteFrames > 0;
+    if (isHyperAwakened && isAttackState(f.state) && sim.frame % 3 === 0) {
       const turboMove = getMoveData(f.archetype, f.state);
       if (
         turboMove &&
@@ -1123,6 +1323,8 @@ function stepFighter(sim: SimState, f: FighterState, opponent: FighterState, inp
   if (f.slowedFrames > 0) f.slowedFrames -= 1;
   if (f.frostImmuneFrames > 0) f.frostImmuneFrames -= 1;
   if (f.hasteFrames > 0) f.hasteFrames -= 1;
+  if (f.awakeningFrames && f.awakeningFrames > 0) f.awakeningFrames -= 1;
+  if (f.perfectDodgeCooldown && f.perfectDodgeCooldown > 0) f.perfectDodgeCooldown -= 1;
   if (f.jumpPadCooldown && f.jumpPadCooldown > 0) f.jumpPadCooldown -= 1;
   if (f.ladderCooldown && f.ladderCooldown > 0) f.ladderCooldown -= 1;
   if (f.lowCounterFrames && f.lowCounterFrames > 0) f.lowCounterFrames -= 1;
@@ -1280,8 +1482,12 @@ function stepFighter(sim: SimState, f: FighterState, opponent: FighterState, inp
     }
   }
   const slowFactor = f.slowedFrames > 0 ? 0.56 : 1.0;
-  const bareFistSpeedMult = f.weaponDropped && f.hasteFrames > 0 ? 1.24 : 1.0;
-  const hasteFactor = f.hasteFrames > 0 && !f.weaponDropped ? 1.16 : 1.0;
+  const awakenCfg = AWAKENING_PROFILES[f.archetype];
+  const bareFistSpeedMult = f.weaponDropped && f.hasteFrames > 0 ? (awakenCfg?.speedMult ?? 1.44) : 1.0;
+  const hasteFactor =
+    f.hasteFrames > 0 && !f.weaponDropped
+      ? (f.awakeningFrames && f.awakeningFrames > 0 ? (awakenCfg?.speedMult ?? 1.36) : 1.18)
+      : 1.0;
 
   if (f.state === 'dash') {
     const isBlink = f.archetype === 'stormblade' || f.archetype === 'shadow';
@@ -1310,6 +1516,11 @@ function stepFighter(sim: SimState, f: FighterState, opponent: FighterState, inp
         const dashCarry = f.vx * 0.65;
         tryTriggerMove(sim, f, 'heavy');
         f.vx += dashCarry * 0.4;
+        tickBuffer(f);
+        return;
+      }
+      if (f.grabbedPropIds.length > 0 && consumeBuffer(f, 'grab')) {
+        tryTriggerMove(sim, f, 'grab');
         tickBuffer(f);
         return;
       }
@@ -1369,6 +1580,7 @@ function stepFighter(sim: SimState, f: FighterState, opponent: FighterState, inp
       pushEvent(sim, { type: 'jump', x: f.x, y: f.y, fighterId: f.id });
     } else if (consumeBuffer(f, 'light')) tryTriggerMove(sim, f, 'light1');
     else if (consumeBuffer(f, 'heavy')) tryTriggerMove(sim, f, 'heavy');
+    else if (f.grabbedPropIds.length > 0 && consumeBuffer(f, 'grab')) tryTriggerMove(sim, f, 'grab');
     else if (f.stateFrame >= (isFrostSlide ? 21 : 18)) enterState(f, 'idle');
     applyPhysicsAndCollisions(sim, f, false); tickBuffer(f); return;
   }
@@ -1567,7 +1779,7 @@ function stepFighter(sim: SimState, f: FighterState, opponent: FighterState, inp
   if (consumeBuffer(f, 'finisher') && f.meter >= 50 && tryTriggerMove(sim, f, 'finisher')) { tickBuffer(f); return; }
   if (consumeBuffer(f, 'special') && f.meter >= 25 && tryTriggerMove(sim, f, 'special')) { tickBuffer(f); return; }
   if (consumeBuffer(f, 'grab') && tryTriggerMove(sim, f, 'grab')) { tickBuffer(f); return; }
-  if (consumeBuffer(f, 'heavy') && tryTriggerMove(sim, f, f.grounded ? 'heavy' : 'airAttack')) { tickBuffer(f); return; }
+  if (consumeBuffer(f, 'heavy') && tryTriggerMove(sim, f, (f.grounded || f.grabbedPropIds.length > 0) ? 'heavy' : 'airAttack')) { tickBuffer(f); return; }
   if (consumeBuffer(f, 'light') && tryTriggerMove(sim, f, f.grounded ? 'light1' : 'airAttack')) { tickBuffer(f); return; }
   if (consumeBuffer(f, 'dash') && meta.canDash && f.dashCooldown <= 0) { enterState(f, 'dash'); tickBuffer(f); return; }
   if (consumeBuffer(f, 'slide') && f.grounded && meta.canSlide) { enterState(f, 'slide'); tickBuffer(f); return; }
@@ -1668,6 +1880,7 @@ function stepFighter(sim: SimState, f: FighterState, opponent: FighterState, inp
 }
 
 function applyPhysicsAndCollisions(sim: SimState, f: FighterState, allowBounce: boolean): void {
+  const prevX = f.x;
   const prevY = f.y;
   const wasGrounded = f.grounded;
   f.vy += BASE_GRAVITY * sim.stage.gravityScale * FIXED_DT;
@@ -1699,22 +1912,26 @@ function applyPhysicsAndCollisions(sim: SimState, f: FighterState, allowBounce: 
       f.vy = 0; f.grounded = true; f.airJumpsLeft = maxAirJumps; f.flightFuel = 100;
       landedGroundSlam = preImpactVy <= -14.0 && hasFighterAbility(metaPhys, 'titan_armor');
     }
-  } else if (f.y < segTop - 0.15) {
-    // Push falling body cleanly outside whichever floor segment rim is nearest so limbs never clip inside slabs!
-    let nearestRim = halfW;
-    let pushDir = f.x >= 0 ? 1 : -1;
-    let bestDist = Infinity;
+  } else {
+    // Solid island side-wall exclusion: never allow falling fighters to clip inside any island slab below deck level!
+    const bodyHalfW = Math.max(0.42, metaPhys.hurtW * 0.52);
     for (const s of segs) {
-      const leftRim = s.x - s.w * 0.5;
-      const rightRim = s.x + s.w * 0.5;
-      const dL = Math.abs(f.x - leftRim);
-      const dR = Math.abs(f.x - rightRim);
-      if (dL < bestDist) { bestDist = dL; nearestRim = leftRim; pushDir = -1; }
-      if (dR < bestDist) { bestDist = dR; nearestRim = rightRim; pushDir = 1; }
-    }
-    if (bestDist < 0.42) {
-      f.x = nearestRim + pushDir * 0.42;
-      if (pushDir * f.vx < 1.0) f.vx = pushDir * 1.0;
+      const sTop = s.y ?? ARENA_FLOOR_Y;
+      if (f.y < sTop - 0.14) {
+        const segLeft = s.x - s.w * 0.5 - bodyHalfW;
+        const segRight = s.x + s.w * 0.5 + bodyHalfW;
+        if (f.x > segLeft && f.x < segRight) {
+          const pushLeft =
+            prevX <= segLeft + 0.12
+              ? true
+              : prevX >= segRight - 0.12
+                ? false
+                : Math.abs(f.x - segLeft) <= Math.abs(f.x - segRight);
+          f.x = pushLeft ? segLeft : segRight;
+          if (pushLeft && f.vx > -1.0) f.vx = -1.0;
+          if (!pushLeft && f.vx < 1.0) f.vx = 1.0;
+        }
+      }
     }
   }
 
@@ -1842,6 +2059,8 @@ function applyPhysicsAndCollisions(sim: SimState, f: FighterState, allowBounce: 
         f.ghostHp = f.maxHp;
         f.meter = 0;
         f.weaponDropped = false;
+        f.awakened = false;
+        f.awakeningFrames = 0;
         f.x = layout.spawnX[1];
         f.y = 2.4;
         f.vx = 0;
@@ -1930,20 +2149,50 @@ function resolveCombatInteractions(sim: SimState): void {
   }
 
   for (const [atk, def] of [[f0, f1], [f1, f0]] as const) {
-    if (atk.hasHitThisMove || def.state === 'ko' || def.invulnFrames > 0) continue;
+    if (atk.hasHitThisMove || def.state === 'ko') continue;
     const liveHb = getActiveHitbox(atk);
     const liveHurt = getHurtbox(def);
     if (!liveHb || !rectsOverlap(liveHb, liveHurt)) continue;
     const move = getMoveData(atk.archetype, atk.state);
     if (!move) continue;
-    // Fast clean pass-through slide ducks underneath regular standing strikes (frames 1..10);
-    // slow/late slides or crouched low-counter strikes still connect cleanly!
-    if (def.state === 'slide') {
-      const isLowCounter = (atk.lowCounterFrames ?? 0) > 0 || move.smearStyle === 'sweep';
-      if (def.stateFrame < (isLowCounter ? 6 : 11)) continue;
+    // Cinema Perfect Dodge: dashing with i-frames or sliding cleanly beneath a live strike grants slow-mo + meter + counter-speed!
+    const isDashEvade = def.state === 'dash' && def.invulnFrames > 0;
+    const isSlideEvade =
+      def.state === 'slide' &&
+      def.stateFrame < ((atk.lowCounterFrames ?? 0) > 0 || move.smearStyle === 'sweep' ? 6 : 11);
+    if (isDashEvade || isSlideEvade) {
+      if ((def.perfectDodgeCooldown ?? 0) <= 0) {
+        def.perfectDodgeCooldown = 48;
+        def.meter = Math.min(100, def.meter + 15 * def.meterMult);
+        def.hasteFrames = Math.max(def.hasteFrames, 95);
+        sim.slowMoFrames = Math.max(sim.slowMoFrames, 14);
+        sim.cameraZoomPulse = Math.max(sim.cameraZoomPulse, 0.36);
+        sim.afterimages.push({
+          fighterId: def.id,
+          archetype: def.archetype,
+          x: def.x,
+          y: def.y,
+          facing: def.facing,
+          state: def.state,
+          life: 0,
+          maxLife: 0.36,
+        });
+        pushEvent(sim, {
+          type: 'perfectDodge',
+          x: def.x,
+          y: def.y + 1.0,
+          dir: def.facing,
+          fighterId: def.id,
+          archetype: def.archetype,
+          intensity: 0.95,
+          label: 'PERFEKT AUSGEWICHEN!',
+        });
+      }
+      continue;
     }
+    if (def.invulnFrames > 0) continue;
     atk.hasHitThisMove = true;
-    const hitDir: 1 | -1 = def.x >= atk.x ? 1 : -1;
+    const hitDir: 1 | -1 = Math.abs(def.x - atk.x) < 0.15 ? atk.facing : def.x >= atk.x ? 1 : -1;
     if (atk.state === 'grab') {
       atk.meter = Math.min(100, atk.meter + move.meterGain * atk.meterMult);
       const atkMeta = getFighterMeta(atk.archetype);
@@ -2025,7 +2274,14 @@ function resolveCombatInteractions(sim: SimState): void {
 
 function stepPropsAndShards(sim: SimState): void {
   const f0 = sim.fighters[0]; const f1 = sim.fighters[1];
+  sanitizeHeldProps(sim, f0);
+  sanitizeHeldProps(sim, f1);
   const hb0 = getActiveHitbox(f0); const hb1 = getActiveHitbox(f1);
+  const simTime = sim.frame * FIXED_DT;
+  const layout = getArenaLayout(sim.stage.theme);
+  const segs = layout.floorSegments;
+  const plats = getArenaPlatforms(sim.stage.theme, simTime);
+  const halfW = layout.halfWidth;
 
   for (const prop of sim.props) {
     if (prop.broken) continue;
@@ -2034,7 +2290,7 @@ function stepPropsAndShards(sim: SimState): void {
       const holder = sim.fighters[prop.heldBy];
       const slot = Math.max(0, holder.grabbedPropIds.indexOf(prop.id));
       prop.x = holder.x;
-      prop.y = holder.y + 1.92 + slot * 0.88; // Stack 2nd carried prop right on top!
+      prop.y = holder.y + 1.62 + slot * 0.82; // Sit snugly in the scaled stickman's raised hands!
       prop.vx = 0; prop.vy = 0; prop.angle = 0; prop.grounded = false; continue;
     }
     const propRect: Rect2D = { x: prop.x, y: prop.y + prop.h * 0.5, w: prop.w, h: prop.h };
@@ -2072,26 +2328,38 @@ function stepPropsAndShards(sim: SimState): void {
     }
     if (prop.broken) continue;
 
-    if (prop.thrownBy !== null && Math.hypot(prop.vx, prop.vy) > 5.5) {
+    const prevX = prop.x;
+    const prevY = prop.y;
+    prop.vy += BASE_GRAVITY * sim.stage.gravityScale * 0.85 * FIXED_DT;
+    prop.x += prop.vx * FIXED_DT;
+    prop.y += prop.vy * FIXED_DT;
+    prop.angle += prop.angVel * FIXED_DT;
+    prop.grounded = false;
+
+    // Swept thrown-prop hit check against live, vulnerable opponent (prevents fast-throw tunneling & ghost hits on KO/invuln)
+    if (prop.thrownBy !== null && prop.flashFrames < 8 && Math.hypot(prop.vx, prop.vy) > 5.5) {
       const target = sim.fighters[prop.thrownBy === 0 ? 1 : 0];
-      if (rectsOverlap(propRect, getHurtbox(target))) {
-        const attacker = sim.fighters[prop.thrownBy];
-        const hitDir: 1 | -1 = prop.vx >= 0 ? 1 : -1;
-        const carryMult = hasFighterAbility(getFighterMeta(attacker.archetype), 'double_carry') ? 1.25 : 1.0;
-        applyDamageAndKnockback(sim, attacker, target, Math.round((prop.kind === 'pipe' ? 15 : 12) * carryMult), 2, 22, 10, 5, 9.0 * carryMult, 4.5, true, hitDir, false);
-        prop.hp = 0; prop.broken = true; sim.stats.propsShattered += 1;
-        spawnShards(sim, prop, hitDir, prop.kind === 'glass' ? 14 : 10);
-        pushEvent(sim, { type: 'propBreak', x: prop.x, y: prop.y + prop.h * 0.5, dir: hitDir, propKind: prop.kind, intensity: 0.9 });
-        continue;
+      if (target.state !== 'ko' && target.invulnFrames === 0) {
+        const targetHurt = getHurtbox(target);
+        const curRect: Rect2D = { x: prop.x, y: prop.y + prop.h * 0.5, w: prop.w, h: prop.h };
+        const midRect: Rect2D = { x: (prevX + prop.x) * 0.5, y: (prevY + prop.y) * 0.5 + prop.h * 0.5, w: prop.w, h: prop.h };
+        if (rectsOverlap(curRect, targetHurt) || rectsOverlap(midRect, targetHurt)) {
+          const attacker = sim.fighters[prop.thrownBy];
+          const hitDir: 1 | -1 = prop.vx >= 0 ? 1 : -1;
+          const carryMult = hasFighterAbility(getFighterMeta(attacker.archetype), 'double_carry') ? 1.25 : 1.0;
+          applyDamageAndKnockback(sim, attacker, target, Math.round((prop.kind === 'pipe' ? 15 : 12) * carryMult), 2, 22, 10, 5, 9.0 * carryMult, 4.5, true, hitDir, false);
+          prop.hp = 0; prop.broken = true; sim.stats.propsShattered += 1;
+          spawnShards(sim, prop, hitDir, prop.kind === 'glass' ? 14 : 10);
+          pushEvent(sim, { type: 'propBreak', x: prop.x, y: prop.y + prop.h * 0.5, dir: hitDir, propKind: prop.kind, intensity: 0.9 });
+          continue;
+        }
       }
     }
 
-    const prevY = prop.y;
-    prop.vy += BASE_GRAVITY * sim.stage.gravityScale * 0.85 * FIXED_DT;
-    prop.x += prop.vx * FIXED_DT; prop.y += prop.vy * FIXED_DT; prop.angle += prop.angVel * FIXED_DT;
+    // 1. Floor landing ONLY when descending onto a floor segment from above (never snap upward through an island!)
     const propSeg = findFloorSegmentAt(prop.x, sim.stage.theme, 0.12);
     const propFloorY = propSeg?.y ?? ARENA_FLOOR_Y;
-    if (propSeg && prop.y <= propFloorY && prevY >= propFloorY - 0.15) {
+    if (propSeg && prop.vy <= 0 && prevY >= propFloorY - 0.16 && prop.y <= propFloorY) {
       prop.y = propFloorY;
       if (prop.vy < -4.5) {
         prop.vy = -prop.vy * 0.35; prop.vx *= 0.78; prop.angVel *= 0.6;
@@ -2099,28 +2367,75 @@ function stepPropsAndShards(sim: SimState): void {
           prop.broken = true; sim.stats.propsShattered += 1; spawnShards(sim, prop, 0, 12);
           pushEvent(sim, { type: 'propBreak', x: prop.x, y: prop.y + prop.h * 0.5, propKind: prop.kind });
         }
+      } else {
+        prop.vy = 0; prop.vx *= 0.84; prop.angVel *= 0.75; prop.angle *= 0.85; prop.grounded = true;
+        if (Math.abs(prop.vx) < 0.8) prop.thrownBy = null;
       }
-      else { prop.vy = 0; prop.vx *= 0.84; prop.angVel *= 0.75; prop.angle *= 0.85; prop.grounded = true; if (Math.abs(prop.vx) < 0.8) prop.thrownBy = null; }
-    } else {
-      for (const plat of getArenaPlatforms(sim.stage.theme, sim.frame * FIXED_DT)) {
-        if (prop.vy <= 0 && Math.abs(prop.x - plat.x) <= plat.w * 0.5 + prop.w * 0.3 && prevY >= plat.y - 0.14 && prop.y <= plat.y) {
-          prop.y = plat.y; prop.vy = 0; prop.vx *= 0.84; prop.grounded = true; if (Math.abs(prop.vx) < 0.8) prop.thrownBy = null; break;
+    } else if (prop.vy <= 0.6) {
+      // 2. Elevated / moving platform landing
+      for (const plat of plats) {
+        const vel = getPlatformVelocityAt(plat, simTime);
+        const tol = Math.abs(vel.vy) * FIXED_DT + 0.16;
+        if (
+          Math.abs(prop.x - plat.x) <= plat.w * 0.5 + prop.w * 0.3 &&
+          prevY >= plat.y - tol &&
+          prop.y <= plat.y + Math.max(0, vel.vy * FIXED_DT)
+        ) {
+          prop.y = plat.y;
+          prop.x += vel.vx * FIXED_DT;
+          prop.vy = 0; prop.vx *= 0.84; prop.angVel *= 0.75; prop.angle *= 0.85; prop.grounded = true;
+          if (Math.abs(prop.vx) < 0.8) prop.thrownBy = null;
+          break;
         }
       }
     }
-    if (prop.y < RING_OUT_Y) {
+
+    // 3. Solid island side-wall exclusion: props below deck level NEVER enter or glitch inside any island slab!
+    for (const s of segs) {
+      const sTop = s.y ?? ARENA_FLOOR_Y;
+      if (prop.y < sTop - 0.04) {
+        const segLeft = s.x - s.w * 0.5 - prop.w * 0.5;
+        const segRight = s.x + s.w * 0.5 + prop.w * 0.5;
+        if (prop.x > segLeft && prop.x < segRight) {
+          const pushLeft =
+            prevX <= segLeft + 0.1
+              ? true
+              : prevX >= segRight - 0.1
+                ? false
+                : Math.abs(prop.x - segLeft) <= Math.abs(prop.x - segRight);
+          prop.x = pushLeft ? segLeft : segRight;
+          prop.vx = (pushLeft ? -1 : 1) * Math.max(1.6, Math.abs(prop.vx) * 0.45);
+          prop.angVel *= -0.55;
+          prop.grounded = false;
+        }
+      }
+    }
+
+    // 4. Outer boundary: only bounce inside walls on noRingOut arenas; on floating islands let off-edge props fall cleanly!
+    if (layout.noRingOut) {
+      const limit = halfW - prop.w * 0.5;
+      if (prop.x < -limit) { prop.x = -limit; prop.vx = Math.abs(prop.vx) * 0.55; }
+      else if (prop.x > limit) { prop.x = limit; prop.vx = -Math.abs(prop.vx) * 0.55; }
+      if (prop.y < ARENA_FLOOR_Y) {
+        prop.y = ARENA_FLOOR_Y;
+        prop.vy = 0;
+        prop.grounded = true;
+      }
+    } else if (prop.y < RING_OUT_Y || Math.abs(prop.x) > halfW + 6.5) {
       prop.broken = true;
     }
-    const limit = getArenaHalfWidth(sim.stage.theme) - prop.w * 0.5;
-    if (prop.x < -limit) { prop.x = -limit; prop.vx = -prop.vx * 0.55; }
-    else if (prop.x > limit) { prop.x = limit; prop.vx = -prop.vx * 0.55; }
   }
 
   for (let i = sim.shards.length - 1; i >= 0; i--) {
     const s = sim.shards[i]; s.life += FIXED_DT;
-    if (s.life >= s.maxLife) { sim.shards.splice(i, 1); continue; }
+    if (s.life >= s.maxLife || s.y < RING_OUT_Y) { sim.shards.splice(i, 1); continue; }
+    const prevSY = s.y;
     s.vy += BASE_GRAVITY * 0.75 * FIXED_DT; s.x += s.vx * FIXED_DT; s.y += s.vy * FIXED_DT; s.z += s.vz * FIXED_DT; s.angle += s.angVel * FIXED_DT;
-    if (s.y <= ARENA_FLOOR_Y + 0.05) { s.y = ARENA_FLOOR_Y + 0.05; s.vy = -s.vy * 0.35; s.vx *= 0.75; s.vz *= 0.75; s.angVel *= 0.65; }
+    const shardSeg = findFloorSegmentAt(s.x, sim.stage.theme, 0.08);
+    const shardTop = shardSeg?.y ?? ARENA_FLOOR_Y;
+    if (shardSeg && s.vy <= 0 && prevSY >= shardTop - 0.12 && s.y <= shardTop + 0.05) {
+      s.y = shardTop + 0.05; s.vy = -s.vy * 0.35; s.vx *= 0.75; s.vz *= 0.75; s.angVel *= 0.65;
+    }
   }
 }
 
@@ -2569,18 +2884,23 @@ export function buildHudSnapshot(sim: SimState, phase: HudSnapshot['phase'], sho
     else if (sim.roundBannerFrames > 30) countdownText = '1';
     else countdownText = 'FIGHT!';
   }
+  const p1Meta = getFighterMeta(f0.archetype);
+  const p1MaxCarry = hasFighterAbility(p1Meta, 'double_carry') || hasFighterAbility(p1Meta, 'titan_armor') ? 2 : 1;
+  const p1NearProp = f0.grabbedPropIds.length < p1MaxCarry && findGrabbableProp(sim, f0) !== null;
   return {
     phase, mode: sim.mode,
     stageId: sim.stage.id, stageTitle: sim.stage.title, chapterName: sim.stage.chapterName,
     theme: sim.stage.theme, variant: sim.stage.variant ?? 'classic', isBoss: sim.stage.isBoss, difficultyTier: sim.stage.difficultyTier,
     roundsToWin: sim.stage.roundsToWin,
     p1Hp: Math.round(f0.hp), p1MaxHp: f0.maxHp, p1GhostHp: f0.ghostHp, p1Meter: Math.round(f0.meter),
-    p1Combo: f0.comboCount, p1Archetype: f0.archetype, p1Dimension: getFighterMeta(f0.archetype).dimension,
+    p1Combo: f0.comboCount, p1Archetype: f0.archetype, p1Dimension: p1Meta.dimension,
     p1State: f0.state, p1StateFrame: f0.stateFrame, p1LastMove: f0.lastMoveLabel,
     p1HoldingProp: f0.grabbedPropIds.length > 0, p1HoldingCount: f0.grabbedPropIds.length,
+    p1NearProp,
     p1CanFly: getFighterMeta(f0.archetype).canFly, p1FlightFuel: Math.round(f0.flightFuel),
     p1Slowed: f0.slowedFrames > 0,
     p1WeaponDropped: f0.weaponDropped,
+    p1Awakened: Boolean(f0.awakened && (f0.awakeningFrames ?? 0) > 0),
     p1CanSeeHitboxes: Boolean(getFighterMeta(f0.archetype).canSeeHitboxes),
     p1SpecialCd: f0.specialCooldown,
     p1SpecialMaxCd: f0.archetype === 'ink' ? 34 : 64,
@@ -2593,6 +2913,7 @@ export function buildHudSnapshot(sim: SimState, phase: HudSnapshot['phase'], sho
     p2CanFly: getFighterMeta(f1.archetype).canFly, p2FlightFuel: Math.round(f1.flightFuel),
     p2Slowed: f1.slowedFrames > 0,
     p2WeaponDropped: f1.weaponDropped,
+    p2Awakened: Boolean(f1.awakened && (f1.awakeningFrames ?? 0) > 0),
     p2Shield: f1.shield, p2ShieldHp: Math.round(f1.shieldHp), p2MaxShieldHp: f1.maxShieldHp,
     p2ShieldUsesLeft: f1.shieldUsesLeft, p2ShieldMaxUses: f1.shieldMaxUses, p2ShieldActive: f1.shieldBlockEngaged,
     roundsWon: [sim.roundsWon[0], sim.roundsWon[1]], roundNumber: sim.roundNumber,

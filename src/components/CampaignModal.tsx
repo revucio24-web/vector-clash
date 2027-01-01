@@ -185,9 +185,9 @@ export function CampaignModal({
                     />
                   </div>
                   <div className="mt-2 text-center">
-                    <div className="font-display text-sm font-bold text-white">{starterMeta.name}</div>
+                    <div className="font-display text-base font-bold text-white">{starterMeta.name}</div>
                     {t && (
-                      <div className="font-mono text-[10px] text-cyan-300">
+                      <div className="font-mono text-xs text-cyan-300">
                         {getAbilityLabel(t, starterMeta.ability)}
                       </div>
                     )}
@@ -196,7 +196,7 @@ export function CampaignModal({
 
                 <div className="flex flex-col justify-between gap-3">
                   <div>
-                    <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                    <div className="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
                       Kämpfer wählen ({FIGHTER_ROSTER.length}) → Alle {FIGHTER_ROSTER.length - 1} Gegner + End-Boss {BOSS_FIGHTER_META.name}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -207,14 +207,14 @@ export function CampaignModal({
                             key={f.id}
                             type="button"
                             onClick={() => setPickedStarter(f.id)}
-                            className={`flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[10px] font-bold transition cursor-pointer ${
+                            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-xs font-bold transition cursor-pointer ${
                               selected
                                 ? 'border-amber-400 bg-amber-400 text-slate-950'
                                 : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-cyan-400'
                             }`}
                           >
                             <span
-                              className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/50"
+                              className="h-3 w-3 shrink-0 rounded-full border border-white/50"
                               style={{ backgroundColor: hexCss(f.accentColor) }}
                             />
                             <span>{f.name}</span>
@@ -298,19 +298,19 @@ export function CampaignModal({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono text-[11px] font-bold text-slate-300">
+                        <span className="font-mono text-xs font-bold text-slate-200">
                           {isBoss ? 'FINALE' : `Stufe ${step}`}
                         </span>
                         {!unlocked ? (
                           <Lock className="h-3.5 w-3.5 text-slate-500" />
                         ) : beaten ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                         ) : isBoss ? (
-                          <span className="flex items-center gap-0.5 rounded bg-rose-500/25 px-1 font-mono text-[9px] font-bold text-rose-300">
-                            <Crown className="h-2.5 w-2.5" /> BOSS
+                          <span className="flex items-center gap-0.5 rounded bg-rose-500/25 px-1.5 py-0.5 font-mono text-[10px] font-bold text-rose-300">
+                            <Crown className="h-3 w-3" /> BOSS
                           </span>
                         ) : (
-                          <span className="font-mono text-[9px] uppercase text-cyan-300">
+                          <span className="font-mono text-[11px] uppercase text-cyan-300">
                             {cfg.chapterName}
                           </span>
                         )}
@@ -318,17 +318,17 @@ export function CampaignModal({
 
                       <div className="mt-1.5 flex items-center gap-1.5">
                         <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/40"
+                          className="h-3 w-3 shrink-0 rounded-full border border-white/40"
                           style={{ backgroundColor: hexCss(enemyMeta.accentColor) }}
                         />
-                        <span className="truncate font-display text-xs font-bold text-white">
+                        <span className="truncate font-display text-sm font-bold text-white">
                           {enemyMeta.name}
                         </span>
                       </div>
 
-                      <div className="mt-1 flex items-center justify-between font-mono text-[9.5px] text-slate-400">
+                      <div className="mt-1 flex items-center justify-between font-mono text-[11px] text-slate-300">
                         <span className="truncate">{t ? getMapName(t, cfg.theme) : cfg.description}</span>
-                        <span className="shrink-0 text-amber-300">+{cfg.rewardShards}</span>
+                        <span className="shrink-0 font-bold text-amber-300">+{cfg.rewardShards}</span>
                       </div>
                     </button>
                   );

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createStickmanRig, StickmanRig } from '../game/three/stickmanRig';
 import { getShieldDef, getSkinDef } from '../game/sim/arsenal';
+import { CHARACTER_VISUAL_SCALE } from '../game/sim/engine';
 import { getMoveData } from '../game/sim/frameData';
 import { getFighterMeta } from '../game/sim/roster';
 import { CombatState, FighterArchetype, FighterLoadout, FighterState } from '../game/sim/types';
@@ -182,9 +183,9 @@ export function ShopPreview3D({
     }
     const meta = getFighterMeta(archetype);
     if (st.camera) {
-      const s = meta.bodyScale || 1;
-      st.camera.position.set(0, 1.66 * (0.92 + s * 0.08), 5.35 * (0.85 + s * 0.18));
-      st.camera.lookAt(0, 1.18 * s, 0);
+      const s = (meta.bodyScale || 1) * CHARACTER_VISUAL_SCALE;
+      st.camera.position.set(0, 1.52 * (0.9 + s * 0.12), 4.75 * (0.85 + s * 0.18));
+      st.camera.lookAt(0, 1.12 * s, 0);
     }
     if (st.pedestalRing) {
       const skin = getSkinDef(loadout.skin);
@@ -226,9 +227,10 @@ export function ShopPreview3D({
 
     const meta = getFighterMeta(archetype);
     const bScale = meta.bodyScale || 1;
+    const previewScale = bScale * CHARACTER_VISUAL_SCALE;
     const camera = new THREE.PerspectiveCamera(36, w / h, 0.35, 40);
-    camera.position.set(0, 1.66 * (0.92 + bScale * 0.08), 5.35 * (0.85 + bScale * 0.18));
-    camera.lookAt(0, 1.18 * bScale, 0);
+    camera.position.set(0, 1.52 * (0.9 + previewScale * 0.12), 4.75 * (0.85 + previewScale * 0.18));
+    camera.lookAt(0, 1.12 * previewScale, 0);
 
     const hemi = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.25);
     scene.add(hemi);

@@ -494,6 +494,9 @@ export interface FighterState {
   weaponDropped: boolean;
   droppedWeaponX: number;
   droppedWeaponY: number;
+  awakened?: boolean;
+  awakeningFrames?: number;
+  perfectDodgeCooldown?: number;
   jumpPadCooldown?: number;
   ladderCooldown?: number;
   lowCounterFrames?: number;
@@ -558,6 +561,8 @@ export interface SimEvent {
     | 'shieldHit'
     | 'shieldBreak'
     | 'weaponPlant'
+    | 'clutchAwaken'
+    | 'perfectDodge'
     | 'ko'
     | 'ringOut'
     | 'roundStart'
@@ -571,6 +576,7 @@ export interface SimEvent {
   damage?: number;
   intensity?: number;
   isWeaponClash?: boolean;
+  label?: string;
 }
 
 export interface AiHabits {
@@ -662,10 +668,12 @@ export interface HudSnapshot {
   p1LastMove: string;
   p1HoldingProp: boolean;
   p1HoldingCount: number;
+  p1NearProp: boolean;
   p1CanFly: boolean;
   p1FlightFuel: number;
   p1Slowed: boolean;
   p1WeaponDropped: boolean;
+  p1Awakened?: boolean;
   p1CanSeeHitboxes: boolean;
   p1SpecialCd: number;
   p1SpecialMaxCd: number;
@@ -691,6 +699,7 @@ export interface HudSnapshot {
   p2FlightFuel: number;
   p2Slowed: boolean;
   p2WeaponDropped: boolean;
+  p2Awakened?: boolean;
   p2Shield: ShieldKind;
   p2ShieldHp: number;
   p2MaxShieldHp: number;
@@ -769,8 +778,11 @@ export interface StatModifiers {
 
 export type LanguageCode = 'de' | 'en' | 'ar' | 'es' | 'fr' | 'it' | 'pt' | 'tr' | 'ru';
 
+export type VfxLevel = 'high' | 'medium' | 'low';
+
 export interface GraphicsSettings {
   touchControls: boolean;
   reducedParticles: boolean;
+  vfxLevel?: VfxLevel;
   language: LanguageCode;
 }

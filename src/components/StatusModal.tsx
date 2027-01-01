@@ -1,7 +1,7 @@
 import { ArrowRight, Coins, Play, RotateCcw, ShoppingBag, Star } from 'lucide-react';
 import { Translations } from '../game/i18n';
 import { getFighterMeta } from '../game/sim/roster';
-import { FighterArchetype, HudSnapshot } from '../game/sim/types';
+import { FighterArchetype, HudSnapshot, VfxLevel } from '../game/sim/types';
 
 export interface RewardSummary {
   earnedXp: number;
@@ -21,6 +21,8 @@ interface StatusModalProps {
   isRtl?: boolean;
   snap: HudSnapshot;
   reward: RewardSummary | null;
+  vfxLevel?: VfxLevel;
+  onChangeVfxLevel?: (level: VfxLevel) => void;
   hasNextCampaignStage?: boolean;
   onResume: () => void;
   onRestart: () => void;
@@ -35,6 +37,8 @@ export function StatusModal({
   isRtl = false,
   snap,
   reward,
+  vfxLevel = 'high',
+  onChangeVfxLevel,
   hasNextCampaignStage = true,
   onResume,
   onRestart,
@@ -51,7 +55,7 @@ export function StatusModal({
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-4">
       <div dir={isRtl ? 'rtl' : 'ltr'} className="w-full max-w-md rounded-xl border border-slate-700 bg-[#0b1322] p-6 text-slate-100 shadow-2xl">
         <div className="text-center">
-          <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-slate-400">
+          <div className="font-mono text-xs uppercase tracking-[0.16em] text-slate-300">
             {snap.mode === 'speedrun'
               ? `SPEEDRUN · ${Math.round(snap.stats.elapsedSeconds)}s GEKÄMPFT`
               : `${p1.name} vs ${p2.name}`}
@@ -96,6 +100,53 @@ export function StatusModal({
           )}
         </div>
 
+        {isPause && onChangeVfxLevel && (
+          <div className="mt-4 rounded-lg border border-slate-800 bg-slate-900/75 p-3">
+            <div className="mb-2 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">
+              Effekte &amp; Grafik
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([
+                ['high', 'Kino'],
+                ['medium', 'Mittel'],
+                ['low', 'Kompakt'],
+              ] as const).map(([lvl, label]) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => onChangeVfxLevel(lvl)}
+                  className={`min-h-[38px] rounded-lg border py-1.5 font-mono text-xs font-bold uppercase transition cursor-pointer ${
+                    vfxLevel === lvl
+                      ? 'border-amber-400 bg-amber-400 text-slate-950'
+                      : 'border-slate-700 bg-slate-950/70 text-slate-200 hover:border-slate-500'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {isPause && (
+          <div className="mt-3 hidden rounded-lg border border-slate-800 bg-slate-900/75 p-3 sm:block">
+            <div className="mb-2 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+              Steuerung
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 font-mono text-xs text-slate-200">
+              <div className="flex justify-between"><span className="text-slate-400">Laufen</span><span className="font-bold text-white">A / D</span></div>
+              <div className="flex justify-between"><span className="text-slate-400">{t.jump}</span><span className="font-bold text-white">W / ↑</span></div>
+              <div className="flex justify-between"><span className="text-slate-400">{t.punch}</span><span className="font-bold text-amber-300">F / J</span></div>
+              <div className="flex justify-between"><span className="text-slate-400">{t.kick}</span><span className="font-bold text-amber-300">G / K</span></div>
+              <div className="flex justify-between"><span className="text-slate-400">{t.special}</span><span className="font-bold text-cyan-300">R / U</span></div>
+              <div className="flex justify-between"><span className="text-slate-400">{t.finisher}</span><span className="font-bold text-amber-300">T / I</span></div>
+              <div className="flex justify-between"><span className="text-slate-400">{t.block}</span><span className="font-bold text-white">Q / L</span></div>
+              <div className="flex justify-between"><span className="text-slate-400">{t.dash} / {t.slide}</span><span className="font-bold text-white">Space / Shift</span></div>
+              <div className="col-span-2 flex justify-between border-t border-slate-800 pt-1"><span className="text-slate-400">Aufheben / Werfen</span><span className="font-bold text-cyan-300">E</span></div>
+            </div>
+          </div>
+        )}
+
         {!isPause && reward && (
           <div className="mt-4 rounded-lg border border-slate-800 bg-slate-900/75 p-4">
             {won && (
@@ -113,20 +164,20 @@ export function StatusModal({
               </div>
             )}
             <div className="grid grid-cols-2 gap-3 text-center font-mono text-sm">
-              <div className="rounded-lg bg-slate-950/70 py-2">
-                <div className="text-[10px] uppercase text-slate-400">
+              <div className="rounded-lg bg-slate-950/70 py-2.5">
+                <div className="text-xs uppercase text-slate-300">
                   {snap.mode === 'speedrun' ? 'Best-Rekord' : 'Max Combo'}
                 </div>
-                <div className="font-bold text-cyan-300">
+                <div className="mt-0.5 text-base font-bold text-cyan-300">
                   {snap.mode === 'speedrun'
                     ? `${reward.speedrunBest ?? snap.speedrunKOCount ?? 0} KOs`
                     : `${snap.stats.maxCombo[0]} HIT`}
                 </div>
               </div>
-              <div className="rounded-lg bg-slate-950/70 py-2">
-                <div className="text-[10px] uppercase text-slate-400">Coins</div>
-                <div className="flex items-center justify-center gap-1 font-bold text-amber-300">
-                  <Coins className="h-3.5 w-3.5" />+{reward.earnedShards}
+              <div className="rounded-lg bg-slate-950/70 py-2.5">
+                <div className="text-xs uppercase text-slate-300">Coins</div>
+                <div className="mt-0.5 flex items-center justify-center gap-1 text-base font-bold text-amber-300">
+                  <Coins className="h-4 w-4" />+{reward.earnedShards}
                 </div>
               </div>
             </div>
@@ -180,19 +231,19 @@ export function StatusModal({
             </button>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={onOpenShop}
-              className="flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/50 bg-slate-900 py-2 text-xs font-bold text-amber-200 hover:border-amber-300 cursor-pointer"
+              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-amber-400/50 bg-slate-900 py-2.5 text-sm font-bold text-amber-200 hover:border-amber-300 cursor-pointer"
             >
-              <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
+              <ShoppingBag className="h-4 w-4 text-amber-300" />
               Shop
             </button>
             <button
               type="button"
               onClick={onTitle}
-              className="rounded-lg border border-slate-700 bg-slate-900 py-2 text-xs font-semibold text-slate-200 hover:border-slate-500 cursor-pointer"
+              className="min-h-[44px] rounded-lg border border-slate-700 bg-slate-900 py-2.5 text-sm font-semibold text-slate-100 hover:border-slate-500 cursor-pointer"
             >
               {t.menu}
             </button>

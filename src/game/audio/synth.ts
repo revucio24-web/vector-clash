@@ -1,41 +1,102 @@
-import { FighterArchetype, SimEvent } from '../sim/types';
+import { getFighterMeta } from '../sim/roster';
+import { FighterArchetype, SimEvent, WeaponKind } from '../sim/types';
 
-type WeaponAudioFamily =
-  | 'blade'
-  | 'axe'
-  | 'chakram'
-  | 'heavy'
-  | 'staff'
-  | 'bow'
-  | 'flame'
-  | 'cyber'
-  | 'unarmed';
+export type WeaponSoundId =
+  | 'volt_katana'
+  | 'shadow_kunai'
+  | 'pivot_spear'
+  | 'frost_axe'
+  | 'wind_chakram'
+  | 'wire_mallet'
+  | 'cloud_staff'
+  | 'brush_bow'
+  | 'baseball_bat'
+  | 'clock_rapier'
+  | 'ship_anchor'
+  | 'chain_whip'
+  | 'boss_greatsword'
+  | 'unarmed_boxer'
+  | 'unarmed_glove'
+  | 'unarmed_karate'
+  | 'unarmed_flame'
+  | 'unarmed_mech'
+  | 'unarmed_prism'
+  | 'unarmed_optic'
+  | 'unarmed_sumo'
+  | 'unarmed_sprint'
+  | 'unarmed_frost'
+  | 'unarmed_gravity'
+  | 'unarmed_sign';
 
-function getWeaponFamily(arch?: FighterArchetype): WeaponAudioFamily {
+export interface WeaponSoundProfile {
+  id: WeaponSoundId;
+  weapon: WeaponKind;
+  swingRate: number;
+  hitRate: number;
+  heavyRate: number;
+  reverb: number;
+  metallic: boolean;
+}
+
+const WEAPON_PROFILES: Record<WeaponSoundId, WeaponSoundProfile> = {
+  volt_katana: { id: 'volt_katana', weapon: 'volt_katana', swingRate: 1.04, hitRate: 1.02, heavyRate: 0.9, reverb: 0.22, metallic: true },
+  shadow_kunai: { id: 'shadow_kunai', weapon: 'shadow_kunai', swingRate: 1.32, hitRate: 1.28, heavyRate: 1.14, reverb: 0.16, metallic: true },
+  pivot_spear: { id: 'pivot_spear', weapon: 'pivot_spear', swingRate: 1.08, hitRate: 1.0, heavyRate: 0.88, reverb: 0.2, metallic: true },
+  frost_axe: { id: 'frost_axe', weapon: 'frost_axe', swingRate: 0.84, hitRate: 0.94, heavyRate: 0.82, reverb: 0.24, metallic: true },
+  wind_chakram: { id: 'wind_chakram', weapon: 'wind_chakram', swingRate: 1.12, hitRate: 1.08, heavyRate: 0.96, reverb: 0.2, metallic: true },
+  wire_mallet: { id: 'wire_mallet', weapon: 'wire_mallet', swingRate: 0.78, hitRate: 0.88, heavyRate: 0.76, reverb: 0.24, metallic: true },
+  cloud_staff: { id: 'cloud_staff', weapon: 'cloud_staff', swingRate: 1.06, hitRate: 1.02, heavyRate: 0.9, reverb: 0.18, metallic: false },
+  brush_bow: { id: 'brush_bow', weapon: 'brush_bow', swingRate: 1.18, hitRate: 1.12, heavyRate: 0.98, reverb: 0.18, metallic: false },
+  baseball_bat: { id: 'baseball_bat', weapon: 'baseball_bat', swingRate: 0.96, hitRate: 1.04, heavyRate: 0.92, reverb: 0.2, metallic: false },
+  clock_rapier: { id: 'clock_rapier', weapon: 'clock_rapier', swingRate: 1.22, hitRate: 1.16, heavyRate: 1.02, reverb: 0.24, metallic: true },
+  ship_anchor: { id: 'ship_anchor', weapon: 'ship_anchor', swingRate: 0.72, hitRate: 0.82, heavyRate: 0.7, reverb: 0.28, metallic: true },
+  chain_whip: { id: 'chain_whip', weapon: 'chain_whip', swingRate: 1.16, hitRate: 1.1, heavyRate: 0.96, reverb: 0.22, metallic: true },
+  boss_greatsword: { id: 'boss_greatsword', weapon: 'boss_greatsword', swingRate: 0.68, hitRate: 0.78, heavyRate: 0.66, reverb: 0.32, metallic: true },
+  unarmed_boxer: { id: 'unarmed_boxer', weapon: 'none', swingRate: 1.0, hitRate: 1.0, heavyRate: 0.94, reverb: 0.14, metallic: false },
+  unarmed_glove: { id: 'unarmed_glove', weapon: 'none', swingRate: 0.92, hitRate: 0.86, heavyRate: 0.8, reverb: 0.15, metallic: false },
+  unarmed_karate: { id: 'unarmed_karate', weapon: 'none', swingRate: 1.18, hitRate: 1.16, heavyRate: 1.06, reverb: 0.13, metallic: false },
+  unarmed_flame: { id: 'unarmed_flame', weapon: 'none', swingRate: 1.08, hitRate: 1.04, heavyRate: 0.9, reverb: 0.2, metallic: false },
+  unarmed_mech: { id: 'unarmed_mech', weapon: 'none', swingRate: 0.78, hitRate: 0.84, heavyRate: 0.74, reverb: 0.22, metallic: true },
+  unarmed_prism: { id: 'unarmed_prism', weapon: 'none', swingRate: 1.14, hitRate: 1.12, heavyRate: 1.0, reverb: 0.2, metallic: false },
+  unarmed_optic: { id: 'unarmed_optic', weapon: 'none', swingRate: 1.2, hitRate: 1.18, heavyRate: 1.04, reverb: 0.16, metallic: false },
+  unarmed_sumo: { id: 'unarmed_sumo', weapon: 'none', swingRate: 0.82, hitRate: 0.8, heavyRate: 0.72, reverb: 0.18, metallic: false },
+  unarmed_sprint: { id: 'unarmed_sprint', weapon: 'none', swingRate: 1.26, hitRate: 1.22, heavyRate: 1.08, reverb: 0.12, metallic: false },
+  unarmed_frost: { id: 'unarmed_frost', weapon: 'none', swingRate: 1.1, hitRate: 1.06, heavyRate: 0.95, reverb: 0.18, metallic: false },
+  unarmed_gravity: { id: 'unarmed_gravity', weapon: 'none', swingRate: 0.9, hitRate: 0.92, heavyRate: 0.82, reverb: 0.26, metallic: false },
+  unarmed_sign: { id: 'unarmed_sign', weapon: 'none', swingRate: 0.94, hitRate: 1.02, heavyRate: 0.9, reverb: 0.14, metallic: false },
+};
+
+export function getWeaponSoundProfile(arch?: FighterArchetype): WeaponSoundProfile {
+  if (!arch) return WEAPON_PROFILES.unarmed_boxer;
+  const meta = getFighterMeta(arch);
+  if (meta.weapon !== 'none' && meta.weapon in WEAPON_PROFILES) {
+    return WEAPON_PROFILES[meta.weapon as WeaponSoundId];
+  }
   switch (arch) {
-    case 'stormblade':
-    case 'shadow':
-    case 'pivot_lance':
-      return 'blade';
-    case 'frost_axe':
-      return 'axe';
-    case 'wind_chakram':
-      return 'chakram';
-    case 'yellow':
-    case 'ironbot':
-    case 'boss_prime':
-      return 'heavy';
-    case 'sunmonk':
-      return 'staff';
-    case 'ink':
-      return 'bow';
+    case 'boxhandschuh':
+      return WEAPON_PROFILES.unarmed_glove;
+    case 'kuro_flash':
+      return WEAPON_PROFILES.unarmed_karate;
     case 'pyro_fist':
-      return 'flame';
+      return WEAPON_PROFILES.unarmed_flame;
+    case 'ironbot':
+      return WEAPON_PROFILES.unarmed_mech;
     case 'prism_striker':
+      return WEAPON_PROFILES.unarmed_prism;
     case 'optic_scout':
-      return 'cyber';
+      return WEAPON_PROFILES.unarmed_optic;
+    case 'kugel_bauch':
+      return WEAPON_PROFILES.unarmed_sumo;
+    case 'flitzer':
+      return WEAPON_PROFILES.unarmed_sprint;
+    case 'crimson':
+      return WEAPON_PROFILES.unarmed_frost;
+    case 'grav_monk':
+      return WEAPON_PROFILES.unarmed_gravity;
+    case 'pictogram':
+      return WEAPON_PROFILES.unarmed_sign;
     default:
-      return 'unarmed';
+      return WEAPON_PROFILES.unarmed_boxer;
   }
 }
 
@@ -44,12 +105,22 @@ interface FoleySampleBank {
   punchHeavy: AudioBuffer;
   kickSnap: AudioBuffer;
   steelSlash: AudioBuffer;
+  kunaiFlick: AudioBuffer;
+  spearThrust: AudioBuffer;
   steelClash: AudioBuffer;
   staffCrack: AudioBuffer;
+  batCrack: AudioBuffer;
+  bowTwang: AudioBuffer;
+  rapierChime: AudioBuffer;
+  anchorChain: AudioBuffer;
+  whipCrack: AudioBuffer;
+  malletClang: AudioBuffer;
+  greatswordCleave: AudioBuffer;
   axeCleave: AudioBuffer;
   chakramZip: AudioBuffer;
   emberBurst: AudioBuffer;
   heavySlam: AudioBuffer;
+  pipeClang: AudioBuffer;
   whooshLight: AudioBuffer;
   whooshHeavy: AudioBuffer;
   blockThud: AudioBuffer;
@@ -57,6 +128,8 @@ interface FoleySampleBank {
   jumpPad: AudioBuffer;
   koImpact: AudioBuffer;
   taikoDrum: AudioBuffer;
+  awakeningBraam: AudioBuffer;
+  perfectDodgeSwoosh: AudioBuffer;
   uiTick: AudioBuffer;
   uiConfirm: AudioBuffer;
 }
@@ -67,8 +140,7 @@ function softClip(x: number, drive = 1.75): number {
 
 /**
  * Procedural Studio Martial-Arts Foley Synthesizer
- * Builds visceral, grounded, aggressive fighting-game impacts, wind whooshes,
- * forged iron/steel slashes, and dry wood/stone footsteps — zero squeaky beeps.
+ * Every weapon and fighting style receives its own bespoke, grounded foley buffer & tonal color.
  */
 function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
   const sr = ctx.sampleRate;
@@ -88,7 +160,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return (s - Math.floor(s)) * 2 - 1;
   };
 
-  // 1. Aggressive Martial-Arts Light Punch (tight leather-flesh crack + deep chest punch)
+  // 1. Aggressive Martial-Arts Light Punch
   let lpA = 0;
   let lpB = 0;
   const punchLight = makeBuf(0.15, (t, i) => {
@@ -102,7 +174,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(leatherSlap + chestThump + knuckleSnap, 1.8) * 0.95;
   });
 
-  // 2. Heavy Martial-Arts Body Smash (bone crunch + deep sub chest impact + heavy slap)
+  // 2. Heavy Martial-Arts Body Smash
   let hpA = 0;
   let hpB = 0;
   const punchHeavy = makeBuf(0.3, (t, i) => {
@@ -118,7 +190,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(crunch + sub + mid + crack, 2.05) * 0.96;
   });
 
-  // 3. Visceral Whip-Kick Impact (heavy shin/boot smack + taut low punch)
+  // 3. Visceral Whip-Kick Impact
   let kpA = 0;
   let kpB = 0;
   const kickSnap = makeBuf(0.22, (t, i) => {
@@ -132,7 +204,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(whip + thump + bootCrack, 1.85) * 0.94;
   });
 
-  // 4. Gritty Forged Steel Slash (sharp air tear + dark iron edge rasp, zero shrill squeak)
+  // 4. Volt Katana — Forged Steel Slash + subtle electric crackle edge
   let ssA = 0;
   let ssB = 0;
   const steelSlash = makeBuf(0.23, (t, i) => {
@@ -147,10 +219,42 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
         Math.sin(2 * Math.PI * 1340 * t) * 0.14 +
         Math.sin(2 * Math.PI * 1980 * t) * 0.08) *
       Math.exp(-t * 28);
-    return softClip(airCut + darkSteel, 1.5) * 0.88;
+    const voltSpark = Math.abs(n) > 0.9 ? n * Math.exp(-t * 42) * 0.28 : 0;
+    return softClip(airCut + darkSteel + voltSpark, 1.5) * 0.88;
   });
 
-  // 5. Forged Iron-on-Iron Blade Clash (weighty metallic clang + gritty spark burst, no piercing squeal)
+  // 4b. Shadow Kunai — Ultra-fast razor stealth dagger flick (tight, brisk, whisper-sharp)
+  let kuA = 0;
+  let kuB = 0;
+  const kunaiFlick = makeBuf(0.14, (t, i) => {
+    const n = rand(i + 331);
+    kuA += (n - kuA) * 0.44;
+    kuB += (kuA - kuB) * 0.16;
+    const zip = (kuA - kuB) * Math.sin(Math.min(1, t / 0.014) * Math.PI * 0.5) * Math.exp(-t * 26) * 2.1;
+    const needle =
+      (Math.sin(2 * Math.PI * 1120 * t) * 0.22 + Math.sin(2 * Math.PI * 1790 * t) * 0.15) * Math.exp(-t * 42);
+    return softClip(zip + needle, 1.45) * 0.88;
+  });
+
+  // 4c. Pivot Spear — Long piercing lance thrust whoosh + taut steel shaft ring
+  let spA = 0;
+  let spB = 0;
+  const spearThrust = makeBuf(0.24, (t, i) => {
+    const n = rand(i + 359);
+    const norm = Math.min(1, t / 0.24);
+    spA += (n - spA) * (0.09 + 0.3 * Math.exp(-t * 9));
+    spB += (spA - spB) * 0.09;
+    const thrustAir = (spA - spB) * Math.sin(norm * Math.PI) * 2.05;
+    const shaftRing =
+      (Math.sin(2 * Math.PI * 480 * t) * 0.28 +
+        Math.sin(2 * Math.PI * 965 * t) * 0.18 +
+        Math.sin(2 * Math.PI * 1490 * t) * 0.1) *
+      Math.exp(-t * 20);
+    const pierce = Math.sin(2 * Math.PI * (140 * Math.exp(-t * 22) + 52) * t) * Math.exp(-t * 24) * 0.45;
+    return softClip(thrustAir + shaftRing + pierce, 1.55) * 0.9;
+  });
+
+  // 5. Forged Iron-on-Iron Blade Clash
   let scA = 0;
   let scB = 0;
   const steelClash = makeBuf(0.46, (t, i) => {
@@ -170,7 +274,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(spark + metal + subHit, 1.65) * 0.94;
   });
 
-  // 5b. Hardwood Bo-Staff Whack (dry oak resonance + sharp wooden crack)
+  // 5b. Cloud Staff — Hardwood Bo-Staff Whack
   let stA = 0;
   const staffCrack = makeBuf(0.22, (t, i) => {
     const n = rand(i + 463);
@@ -185,7 +289,124 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(snap + wood + thump, 1.65) * 0.92;
   });
 
-  // 5c. Heavy Battle-Axe Cleave (brutal iron chop + deep chest weight)
+  // 5c. Baseball Bat — Iconic Ash-Wood "CRACK!" (hollow woody resonance + crisp barrel pop)
+  let batA = 0;
+  const batCrack = makeBuf(0.24, (t, i) => {
+    const n = rand(i + 479);
+    batA += (n - batA) * 0.36;
+    const sweetSpotCrack = batA * Math.exp(-t * 165) * 2.1;
+    const ashResonance =
+      (Math.sin(2 * Math.PI * 425 * t) * 0.48 +
+        Math.sin(2 * Math.PI * 760 * t) * 0.34 +
+        Math.sin(2 * Math.PI * 1190 * t) * 0.2) *
+      Math.exp(-t * 24);
+    const barrelThump = Math.sin(2 * Math.PI * (115 * Math.exp(-t * 24) + 52) * t) * Math.exp(-t * 19) * 0.85;
+    return softClip(sweetSpotCrack + ashResonance + barrelThump, 1.75) * 0.94;
+  });
+
+  // 5d. Brush Bow — Elastic Bowstring Twang + taut release snap
+  let bwA = 0;
+  const bowTwang = makeBuf(0.22, (t, i) => {
+    const n = rand(i + 487);
+    bwA += (n - bwA) * 0.32;
+    const fletch = bwA * Math.sin(Math.min(1, t / 0.018) * Math.PI * 0.5) * Math.exp(-t * 26) * 1.45;
+    const stringFreq = 165 + 75 * Math.exp(-t * 28);
+    const twang =
+      (Math.sin(2 * Math.PI * stringFreq * t) * 0.55 +
+        Math.sin(2 * Math.PI * stringFreq * 2.02 * t) * 0.28 +
+        Math.sin(2 * Math.PI * stringFreq * 3.05 * t) * 0.14) *
+      Math.exp(-t * 15);
+    return softClip(fletch + twang, 1.45) * 0.9;
+  });
+
+  // 5e. Clock Rapier — Swift fencing foil swish + subtle brass clockwork escapement ring
+  let rpA = 0;
+  let rpB = 0;
+  const rapierChime = makeBuf(0.22, (t, i) => {
+    const n = rand(i + 491);
+    rpA += (n - rpA) * 0.38;
+    rpB += (rpA - rpB) * 0.14;
+    const foilSwish = (rpA - rpB) * Math.sin(Math.min(1, t / 0.018) * Math.PI * 0.5) * Math.exp(-t * 22) * 1.85;
+    const brassTick =
+      (Math.sin(2 * Math.PI * 880 * t) * 0.26 +
+        Math.sin(2 * Math.PI * 1320 * t) * 0.2 +
+        Math.sin(2 * Math.PI * 1760 * t) * 0.12) *
+      Math.exp(-t * 26);
+    const secondTick = t >= 0.055 ? Math.sin(2 * Math.PI * 1120 * (t - 0.055)) * Math.exp(-(t - 0.055) * 65) * 0.22 : 0;
+    return softClip(foilSwish + brassTick + secondTick, 1.45) * 0.9;
+  });
+
+  // 5f. Ship Anchor — Massive cast-iron anchor thump + rattling iron chain clanks
+  let anA = 0;
+  const anchorChain = makeBuf(0.38, (t, i) => {
+    const n = rand(i + 503);
+    anA += (n - anA) * 0.24;
+    const ironSub = Math.sin(2 * Math.PI * (26 * t + (78 / 15) * (1 - Math.exp(-t * 15)))) * Math.exp(-t * 9) * 1.15;
+    const rattlePulse =
+      (Math.exp(-Math.pow((t - 0.015) / 0.018, 2)) +
+        0.8 * Math.exp(-Math.pow((t - 0.075) / 0.02, 2)) +
+        0.55 * Math.exp(-Math.pow((t - 0.145) / 0.024, 2)));
+    const chainLinks =
+      (Math.sin(2 * Math.PI * 365 * t) * 0.34 +
+        Math.sin(2 * Math.PI * 620 * t) * 0.28 +
+        Math.sin(2 * Math.PI * 985 * t) * 0.18 +
+        anA * 0.65) *
+      rattlePulse;
+    return softClip(ironSub + chainLinks * 0.85, 1.8) * 0.94;
+  });
+
+  // 5g. Chain Whip — Supersonic whip CRACK + metallic link snap
+  let wpA = 0;
+  let wpB = 0;
+  const whipCrack = makeBuf(0.24, (t, i) => {
+    const n = rand(i + 509);
+    wpA += (n - wpA) * 0.42;
+    wpB += (wpA - wpB) * 0.14;
+    // Build-up air lash followed by explosive supersonic crack at t=0.055s
+    const lash = (wpA - wpB) * Math.exp(-Math.pow((t - 0.03) / 0.022, 2)) * 1.3;
+    const crack = t >= 0.048 ? wpA * Math.exp(-(t - 0.048) * 135) * 2.45 : 0;
+    const chainSnap =
+      t >= 0.048
+        ? (Math.sin(2 * Math.PI * 1050 * (t - 0.048)) * 0.28 +
+            Math.sin(2 * Math.PI * 1640 * (t - 0.048)) * 0.2) *
+          Math.exp(-(t - 0.048) * 38)
+        : 0;
+    return softClip(lash + crack + chainSnap, 1.85) * 0.94;
+  });
+
+  // 5h. Wire Mallet — Forged sledgehammer anvil thud + deep resonant steel hum
+  let mlA = 0;
+  const malletClang = makeBuf(0.34, (t, i) => {
+    const n = rand(i + 517);
+    mlA += (n - mlA) * 0.18;
+    const hammerSub = Math.sin(2 * Math.PI * (34 * t + (94 / 16) * (1 - Math.exp(-t * 16)))) * Math.exp(-t * 9.5) * 1.25;
+    const anvil =
+      (Math.sin(2 * Math.PI * 295 * t) * 0.4 +
+        Math.sin(2 * Math.PI * 510 * t) * 0.3 +
+        Math.sin(2 * Math.PI * 790 * t) * 0.18) *
+      Math.exp(-t * 14);
+    const grit = mlA * Math.exp(-t * 42) * 1.45;
+    return softClip(hammerSub + anvil + grit, 1.85) * 0.95;
+  });
+
+  // 5i. Boss Greatsword — Colossal dark-iron cleave + obsidian bass resonance
+  let gsA = 0;
+  let gsB = 0;
+  const greatswordCleave = makeBuf(0.42, (t, i) => {
+    const n = rand(i + 523);
+    gsA += (n - gsA) * 0.18;
+    gsB += (gsA - gsB) * 0.06;
+    const windTear = (gsA - gsB) * Math.sin(Math.min(1, t / 0.04) * Math.PI * 0.5) * Math.exp(-t * 9.5) * 2.1;
+    const obsidianSub = Math.sin(2 * Math.PI * (24 * t + (82 / 12) * (1 - Math.exp(-t * 12)))) * Math.exp(-t * 7.5) * 1.2;
+    const darkBlade =
+      (Math.sin(2 * Math.PI * 240 * t) * 0.32 +
+        Math.sin(2 * Math.PI * 420 * t) * 0.24 +
+        Math.sin(2 * Math.PI * 695 * t) * 0.16) *
+      Math.exp(-t * 12);
+    return softClip(windTear + obsidianSub + darkBlade, 1.9) * 0.96;
+  });
+
+  // 5j. Frost Battle-Axe Cleave (brutal iron chop + icy frost crunch)
   let axA = 0;
   const axeCleave = makeBuf(0.32, (t, i) => {
     const n = rand(i + 499);
@@ -195,10 +416,11 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     const weight = Math.sin(subPhase) * Math.exp(-t * 11) * 1.2;
     const iron =
       (Math.sin(2 * Math.PI * 640 * t) * 0.22 + Math.sin(2 * Math.PI * 1180 * t) * 0.14) * Math.exp(-t * 22);
-    return softClip(chop + weight + iron, 1.85) * 0.95;
+    const frostSnap = Math.abs(n) > 0.87 ? n * Math.exp(-t * 24) * 0.42 : 0;
+    return softClip(chop + weight + iron + frostSnap, 1.85) * 0.95;
   });
 
-  // 5d. Spinning Wind Chakram Slice (fast rushing blade flutter, mid-range dark steel)
+  // 5k. Spinning Wind Chakram Slice
   let ckA = 0;
   let ckB = 0;
   const chakramZip = makeBuf(0.24, (t, i) => {
@@ -212,7 +434,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(slice + darkEdge, 1.45) * 0.9;
   });
 
-  // 5e. Blaze Ember Burst (deep punchy fire whoosh + dry crackle)
+  // 5l. Blaze Ember Burst
   let emA = 0;
   const emberBurst = makeBuf(0.27, (t, i) => {
     const n = rand(i + 533);
@@ -223,7 +445,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(flame + crackle + pop, 1.75) * 0.94;
   });
 
-  // 6. Heavy Hammer / Titan Slam (earthquake sub impact + stone gravel crunch)
+  // 6. Heavy Hammer / Titan Slam
   let hsA = 0;
   const heavySlam = makeBuf(0.38, (t, i) => {
     const n = rand(i + 541);
@@ -235,7 +457,21 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(crunch + quake + crack, 2.0) * 0.96;
   });
 
-  // 7. Fast Martial-Arts Air Whoosh (clean cloth & fist air cut)
+  // 6b. Hollow Metal Pipe Clang (for thrown/hit steel pipes)
+  let ppA = 0;
+  const pipeClang = makeBuf(0.28, (t, i) => {
+    const n = rand(i + 577);
+    ppA += (n - ppA) * 0.3;
+    const strike = ppA * Math.exp(-t * 95) * 1.4;
+    const tube =
+      (Math.sin(2 * Math.PI * 520 * t) * 0.42 +
+        Math.sin(2 * Math.PI * 845 * t) * 0.3 +
+        Math.sin(2 * Math.PI * 1360 * t) * 0.18) *
+      Math.exp(-t * 15);
+    return softClip(strike + tube, 1.6) * 0.9;
+  });
+
+  // 7. Fast Martial-Arts Air Whoosh
   let wlA = 0;
   let wlB = 0;
   const whooshLight = makeBuf(0.14, (t, i) => {
@@ -247,7 +483,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip((wlA - wlB) * env * 2.0, 1.3);
   });
 
-  // 8. Heavy Weapon / Roundhouse Air Whoosh (deep swirling air rush)
+  // 8. Heavy Weapon / Roundhouse Air Whoosh
   let whA = 0;
   let whB = 0;
   const whooshHeavy = makeBuf(0.24, (t, i) => {
@@ -261,7 +497,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip((whA - whB) * env * 2.1 + lowAir, 1.4);
   });
 
-  // 9. Solid Guard / Block Thud (heavy damped forearm & body brace)
+  // 9. Solid Guard / Block Thud
   let btA = 0;
   const blockThud = makeBuf(0.15, (t, i) => {
     const n = rand(i + 881);
@@ -271,7 +507,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(thud + scrape, 1.55) * 0.9;
   });
 
-  // 9b. Solid Buckler / Aegis Shield Absorb Clang (deep iron shield impact, zero high chime)
+  // 9b. Solid Buckler / Aegis Shield Absorb Clang
   let shA = 0;
   const shieldClang = makeBuf(0.24, (t, i) => {
     const n = rand(i + 911);
@@ -286,7 +522,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(impact + plate + grit, 1.65) * 0.92;
   });
 
-  // 10. Pneumatic Arena Jump-Pad Launch (punchy deep air piston + wind burst, zero cartoon spring chirp!)
+  // 10. Pneumatic Arena Jump-Pad Launch
   let jpA = 0;
   let jpB = 0;
   const jumpPad = makeBuf(0.26, (t, i) => {
@@ -299,7 +535,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(piston + airBurst, 1.55) * 0.92;
   });
 
-  // 11. Cinematic KO Impact Boom (deep shockwave + low bronze shudder)
+  // 11. Cinematic KO Impact Boom
   let koA = 0;
   const koImpact = makeBuf(0.76, (t, i) => {
     const n = rand(i + 1109);
@@ -312,7 +548,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(sub + boom + darkGong, 1.9) * 0.96;
   });
 
-  // 12. Warm Martial Taiko Drum Strike (for round start / end / reward — zero electronic beep!)
+  // 12. Warm Martial Taiko Drum Strike
   let tkA = 0;
   const taikoDrum = makeBuf(0.42, (t, i) => {
     const n = rand(i + 1171);
@@ -324,7 +560,39 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return softClip(stickHit + skin + shell, 1.5) * 0.92;
   });
 
-  // 13. Subtle Mechanical Wood/Stone UI Click (zero high beep)
+  // 12b. Hollywood Cinema Awakening Braam (deep low brass/sub rumble + double heartbeat + air intake)
+  let abA = 0;
+  const awakeningBraam = makeBuf(0.92, (t, i) => {
+    const n = rand(i + 1193);
+    abA += (n - abA) * 0.14;
+    const heartbeat =
+      Math.sin(2 * Math.PI * 52 * t) * Math.exp(-t * 14) * 0.95 +
+      (t >= 0.16 ? Math.sin(2 * Math.PI * 46 * (t - 0.16)) * Math.exp(-(t - 0.16) * 11) * 1.15 : 0);
+    const braamEnv = Math.sin(Math.min(1, t / 0.08) * Math.PI * 0.5) * Math.exp(-t * 2.5);
+    const brass =
+      (Math.sin(2 * Math.PI * 55 * t) * 0.58 +
+        Math.sin(2 * Math.PI * 110.4 * t) * 0.34 +
+        Math.sin(2 * Math.PI * 164.8 * t) * 0.2 +
+        Math.sin(2 * Math.PI * 221.2 * t) * 0.11) *
+      braamEnv;
+    const airRush = abA * Math.sin(Math.min(1, t / 0.12) * Math.PI * 0.5) * Math.exp(-t * 4.2) * 0.72;
+    return softClip(heartbeat + brass + airRush, 1.85) * 0.95;
+  });
+
+  // 12c. Cinema Perfect-Dodge Air Slip (silky slow-mo whoosh + deep sub drop)
+  let pdA = 0;
+  let pdB = 0;
+  const perfectDodgeSwoosh = makeBuf(0.36, (t, i) => {
+    const n = rand(i + 1207);
+    const norm = Math.min(1, t / 0.36);
+    pdA += (n - pdA) * (0.28 * (1 - norm * 0.75) + 0.04);
+    pdB += (pdA - pdB) * 0.09;
+    const slip = (pdA - pdB) * Math.sin(norm * Math.PI) * 2.15;
+    const subDrop = Math.sin(2 * Math.PI * (145 * Math.exp(-t * 9) + 34) * t) * Math.exp(-t * 7.5) * 0.85;
+    return softClip(slip + subDrop, 1.55) * 0.92;
+  });
+
+  // 13. Subtle Mechanical Wood/Stone UI Click
   let utA = 0;
   const uiTick = makeBuf(0.038, (t, i) => {
     const n = rand(i + 1223);
@@ -334,7 +602,7 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     return (tap + click) * 0.72;
   });
 
-  // 14. Clean Mechanical Wood/Bronze UI Confirm (warm grounded dual tap)
+  // 14. Clean Mechanical Wood/Bronze UI Confirm
   let ucA = 0;
   const uiConfirm = makeBuf(0.11, (t, i) => {
     const n = rand(i + 1301);
@@ -353,12 +621,22 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     punchHeavy,
     kickSnap,
     steelSlash,
+    kunaiFlick,
+    spearThrust,
     steelClash,
     staffCrack,
+    batCrack,
+    bowTwang,
+    rapierChime,
+    anchorChain,
+    whipCrack,
+    malletClang,
+    greatswordCleave,
     axeCleave,
     chakramZip,
     emberBurst,
     heavySlam,
+    pipeClang,
     whooshLight,
     whooshHeavy,
     blockThud,
@@ -366,6 +644,8 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
     jumpPad,
     koImpact,
     taikoDrum,
+    awakeningBraam,
+    perfectDodgeSwoosh,
     uiTick,
     uiConfirm,
   };
@@ -434,7 +714,6 @@ export class SoundSynth {
     const dry = ctx.createGain();
     dry.gain.setValueAtTime(1.0, ctx.currentTime);
 
-    // Tight dry martial-arts dojo room impulse (short, crisp, grounded)
     const wet = ctx.createGain();
     wet.gain.setValueAtTime(0.18, ctx.currentTime);
     const convolver = ctx.createConvolver();
@@ -502,13 +781,20 @@ export class SoundSynth {
     return !this.muted && !!this.ctx && this.ctx.state === 'running' && !!this.dryBus && !!this.bank;
   }
 
-  private route(node: AudioNode, reverbSend = 0.14): void {
+  private route(node: AudioNode, reverbSend = 0.14, pan = 0): void {
     if (!this.dryBus || !this.wetBus || !this.ctx) return;
-    node.connect(this.dryBus);
+    let out: AudioNode = node;
+    if (Math.abs(pan) > 0.02 && typeof this.ctx.createStereoPanner === 'function') {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.78, Math.min(0.78, pan)), this.ctx.currentTime);
+      node.connect(panner);
+      out = panner;
+    }
+    out.connect(this.dryBus);
     if (reverbSend > 0.01) {
       const send = this.ctx.createGain();
       send.gain.setValueAtTime(reverbSend, this.ctx.currentTime);
-      node.connect(send);
+      out.connect(send);
       send.connect(this.wetBus);
     }
   }
@@ -519,6 +805,7 @@ export class SoundSynth {
     rate = 1.0,
     reverb = 0.14,
     delay = 0,
+    pan = 0,
   ): void {
     if (!this.ready || !this.ctx) return;
     const now = this.ctx.currentTime + delay;
@@ -528,7 +815,7 @@ export class SoundSynth {
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(volume, now);
     src.connect(gain);
-    this.route(gain, reverb);
+    this.route(gain, reverb, pan);
     src.start(now);
   }
 
@@ -596,7 +883,6 @@ export class SoundSynth {
     src.start(now, startOffset, duration + 0.02);
   }
 
-  // Strictly reserved for rare frost ice crystal / glass shatter foley only
   private playCrystalShatter(baseFreq: number, duration: number, volume: number, delay = 0): void {
     if (!this.ready || !this.ctx) return;
     const now = this.ctx.currentTime + delay;
@@ -613,40 +899,182 @@ export class SoundSynth {
     osc.stop(now + duration + 0.02);
   }
 
-  private playBodyImpact(heavy: boolean, jitter: number, family: WeaponAudioFamily): void {
+  private currentPan = 0;
+
+  private playWeaponSwing(profile: WeaponSoundProfile, heavySwing: boolean, jitter: number): void {
     if (!this.bank) return;
-    if (family === 'blade') {
-      this.playBuffer(this.bank.steelSlash, heavy ? 0.58 : 0.44, (heavy ? 0.86 : 1.04) * jitter, 0.2);
-      this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.punchLight, heavy ? 0.5 : 0.36, jitter, 0.14);
-      if (heavy) {
-        this.playBuffer(this.bank.steelClash, 0.3, 1.05 * jitter, 0.24, 0.006);
-      }
-    } else if (family === 'axe') {
-      this.playBuffer(this.bank.axeCleave, heavy ? 0.68 : 0.5, (heavy ? 0.88 : 1.04) * jitter, 0.22);
-      if (heavy) this.playBuffer(this.bank.punchHeavy, 0.38, 0.86 * jitter, 0.16, 0.005);
-    } else if (family === 'chakram') {
-      this.playBuffer(this.bank.chakramZip, heavy ? 0.54 : 0.4, (heavy ? 0.92 : 1.08) * jitter, 0.18);
-      this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.punchLight, heavy ? 0.4 : 0.3, jitter, 0.14);
-    } else if (family === 'heavy') {
-      this.playBuffer(this.bank.heavySlam, heavy ? 0.66 : 0.46, (heavy ? 0.9 : 1.08) * jitter, 0.22);
-      this.playBuffer(this.bank.punchHeavy, heavy ? 0.44 : 0.28, 0.86 * jitter, 0.14);
-    } else if (family === 'staff') {
-      this.playBuffer(this.bank.staffCrack, heavy ? 0.66 : 0.5, (heavy ? 0.88 : 1.06) * jitter, 0.18);
-      if (heavy) this.playBuffer(this.bank.punchHeavy, 0.38, 0.92 * jitter, 0.14);
-    } else if (family === 'flame') {
-      this.playBuffer(this.bank.emberBurst, heavy ? 0.64 : 0.48, (heavy ? 0.88 : 1.06) * jitter, 0.2);
-      this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.punchLight, heavy ? 0.44 : 0.32, jitter, 0.14);
-    } else if (family === 'cyber') {
-      this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.kickSnap, heavy ? 0.58 : 0.44, 0.98 * jitter, 0.16);
-      this.playNoiseSweep(0.07, 1900 * jitter, 520, heavy ? 0.16 : 0.1, 'bandpass', 1.8, 'grit', 0, 0.16, 0.002);
-    } else {
-      // Aggressive, meaty martial-arts fist & kick impacts
-      this.playBuffer(
-        heavy ? this.bank.punchHeavy : Math.random() > 0.42 ? this.bank.punchLight : this.bank.kickSnap,
-        heavy ? 0.66 : 0.54,
-        jitter,
-        heavy ? 0.18 : 0.12,
-      );
+    const r = profile.swingRate * (heavySwing ? 0.9 : 1.04) * jitter;
+    const p = this.currentPan;
+    switch (profile.id) {
+      case 'volt_katana':
+        this.playBuffer(this.bank.steelSlash, heavySwing ? 0.44 : 0.3, r, profile.reverb, 0, p);
+        if (heavySwing) this.playNoiseSweep(0.06, 2600 * jitter, 850, 0.12, 'bandpass', 2.0, 'grit', 0.01, 0.16, 0.002);
+        break;
+      case 'shadow_kunai':
+        this.playBuffer(this.bank.kunaiFlick, heavySwing ? 0.38 : 0.28, r, profile.reverb, 0, p);
+        break;
+      case 'pivot_spear':
+        this.playBuffer(this.bank.spearThrust, heavySwing ? 0.44 : 0.32, r, profile.reverb, 0, p);
+        break;
+      case 'frost_axe':
+        this.playBuffer(this.bank.whooshHeavy, heavySwing ? 0.46 : 0.34, r, profile.reverb, 0, p);
+        this.playBuffer(this.bank.axeCleave, 0.2, r * 1.1, 0.16, 0, p);
+        break;
+      case 'wind_chakram':
+        this.playBuffer(this.bank.chakramZip, heavySwing ? 0.44 : 0.34, r, profile.reverb, 0, p);
+        break;
+      case 'wire_mallet':
+        this.playBuffer(this.bank.whooshHeavy, heavySwing ? 0.48 : 0.36, r, profile.reverb, 0, p);
+        break;
+      case 'cloud_staff':
+        this.playBuffer(heavySwing ? this.bank.whooshHeavy : this.bank.whooshLight, 0.36, r, profile.reverb, 0, p);
+        this.playBuffer(this.bank.staffCrack, 0.14, r * 1.18, 0.12, 0, p);
+        break;
+      case 'brush_bow':
+        this.playBuffer(this.bank.whooshLight, 0.28, r, profile.reverb, 0, p);
+        this.playBuffer(this.bank.bowTwang, heavySwing ? 0.26 : 0.18, r, 0.16, 0, p);
+        break;
+      case 'baseball_bat':
+        this.playBuffer(heavySwing ? this.bank.whooshHeavy : this.bank.whooshLight, heavySwing ? 0.44 : 0.34, r, profile.reverb, 0, p);
+        break;
+      case 'clock_rapier':
+        this.playBuffer(this.bank.rapierChime, heavySwing ? 0.42 : 0.3, r, profile.reverb, 0, p);
+        break;
+      case 'ship_anchor':
+        this.playBuffer(this.bank.whooshHeavy, heavySwing ? 0.46 : 0.36, r, profile.reverb, 0, p);
+        this.playBuffer(this.bank.anchorChain, heavySwing ? 0.3 : 0.2, r * 1.15, profile.reverb, 0, p);
+        break;
+      case 'chain_whip':
+        this.playBuffer(this.bank.whipCrack, heavySwing ? 0.44 : 0.34, r, profile.reverb, 0, p);
+        break;
+      case 'boss_greatsword':
+        this.playBuffer(this.bank.greatswordCleave, heavySwing ? 0.52 : 0.38, r, profile.reverb, 0, p);
+        break;
+      case 'unarmed_flame':
+        this.playBuffer(this.bank.emberBurst, heavySwing ? 0.36 : 0.24, r, profile.reverb, 0, p);
+        break;
+      case 'unarmed_mech':
+        this.playBuffer(this.bank.whooshHeavy, 0.4, r, profile.reverb, 0, p);
+        this.playTone(130 * jitter, 65, 0.08, 'triangle', 0.08, 0, 0.1, 0.004);
+        break;
+      case 'unarmed_gravity':
+        this.playBuffer(this.bank.whooshHeavy, 0.34, r, profile.reverb, 0, p);
+        this.playTone(180 * jitter, 72, 0.12, 'sine', 0.09, 0, 0.22, 0.006);
+        break;
+      default:
+        this.playBuffer(
+          heavySwing ? this.bank.whooshHeavy : this.bank.whooshLight,
+          heavySwing ? 0.38 : 0.28,
+          r,
+          profile.reverb,
+          0,
+          p,
+        );
+        break;
+    }
+  }
+
+  private playBodyImpact(heavy: boolean, jitter: number, profile: WeaponSoundProfile): void {
+    if (!this.bank) return;
+    const rate = (heavy ? profile.heavyRate : profile.hitRate) * jitter;
+    switch (profile.id) {
+      case 'volt_katana':
+        this.playBuffer(this.bank.steelSlash, heavy ? 0.58 : 0.44, rate, profile.reverb);
+        this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.punchLight, heavy ? 0.48 : 0.34, jitter, 0.14);
+        if (heavy) this.playBuffer(this.bank.steelClash, 0.32, 1.06 * jitter, 0.24, 0.006);
+        break;
+      case 'shadow_kunai':
+        this.playBuffer(this.bank.kunaiFlick, heavy ? 0.56 : 0.44, rate, profile.reverb);
+        this.playBuffer(this.bank.punchLight, heavy ? 0.48 : 0.34, 1.12 * jitter, 0.12);
+        break;
+      case 'pivot_spear':
+        this.playBuffer(this.bank.spearThrust, heavy ? 0.62 : 0.48, rate, profile.reverb);
+        this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.kickSnap, heavy ? 0.44 : 0.32, jitter, 0.14);
+        break;
+      case 'frost_axe':
+        this.playBuffer(this.bank.axeCleave, heavy ? 0.68 : 0.52, rate, profile.reverb);
+        if (heavy) this.playCrystalShatter(1420 * jitter, 0.14, 0.06, 0.008);
+        break;
+      case 'wind_chakram':
+        this.playBuffer(this.bank.chakramZip, heavy ? 0.54 : 0.42, rate, profile.reverb);
+        this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.punchLight, heavy ? 0.4 : 0.3, jitter, 0.14);
+        break;
+      case 'wire_mallet':
+        this.playBuffer(this.bank.malletClang, heavy ? 0.7 : 0.54, rate, profile.reverb);
+        if (heavy) this.playBuffer(this.bank.heavySlam, 0.42, 0.9 * jitter, 0.18, 0.006);
+        break;
+      case 'cloud_staff':
+        this.playBuffer(this.bank.staffCrack, heavy ? 0.68 : 0.52, rate, profile.reverb);
+        if (heavy) this.playBuffer(this.bank.punchHeavy, 0.36, 0.92 * jitter, 0.14);
+        break;
+      case 'brush_bow':
+        this.playBuffer(this.bank.bowTwang, heavy ? 0.56 : 0.42, rate, profile.reverb);
+        this.playBuffer(heavy ? this.bank.kickSnap : this.bank.punchLight, heavy ? 0.42 : 0.32, 1.05 * jitter, 0.14);
+        break;
+      case 'baseball_bat':
+        this.playBuffer(this.bank.batCrack, heavy ? 0.72 : 0.56, rate, profile.reverb);
+        if (heavy) this.playBuffer(this.bank.punchHeavy, 0.4, 0.95 * jitter, 0.16, 0.004);
+        break;
+      case 'clock_rapier':
+        this.playBuffer(this.bank.rapierChime, heavy ? 0.6 : 0.48, rate, profile.reverb);
+        this.playBuffer(heavy ? this.bank.kickSnap : this.bank.punchLight, heavy ? 0.42 : 0.32, 1.08 * jitter, 0.14);
+        break;
+      case 'ship_anchor':
+        this.playBuffer(this.bank.anchorChain, heavy ? 0.72 : 0.56, rate, profile.reverb);
+        this.playBuffer(this.bank.heavySlam, heavy ? 0.48 : 0.32, 0.84 * jitter, 0.22, 0.006);
+        break;
+      case 'chain_whip':
+        this.playBuffer(this.bank.whipCrack, heavy ? 0.68 : 0.54, rate, profile.reverb);
+        this.playBuffer(heavy ? this.bank.kickSnap : this.bank.punchLight, heavy ? 0.36 : 0.26, 1.04 * jitter, 0.14, 0.025);
+        break;
+      case 'boss_greatsword':
+        this.playBuffer(this.bank.greatswordCleave, heavy ? 0.74 : 0.58, rate, profile.reverb);
+        this.playBuffer(this.bank.steelClash, heavy ? 0.38 : 0.24, 0.76 * jitter, 0.28, 0.008);
+        break;
+      case 'unarmed_flame':
+        this.playBuffer(this.bank.emberBurst, heavy ? 0.64 : 0.48, rate, profile.reverb);
+        this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.punchLight, heavy ? 0.44 : 0.32, jitter, 0.14);
+        break;
+      case 'unarmed_mech':
+        this.playBuffer(this.bank.heavySlam, heavy ? 0.64 : 0.46, rate, profile.reverb);
+        this.playBuffer(this.bank.shieldClang, heavy ? 0.34 : 0.22, 0.88 * jitter, 0.18, 0.005);
+        break;
+      case 'unarmed_glove':
+        this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.punchLight, heavy ? 0.72 : 0.58, rate, profile.reverb);
+        this.playBuffer(this.bank.blockThud, heavy ? 0.36 : 0.24, 0.82 * jitter, 0.12);
+        break;
+      case 'unarmed_sumo':
+        this.playBuffer(this.bank.heavySlam, heavy ? 0.6 : 0.42, rate, profile.reverb);
+        this.playBuffer(this.bank.punchHeavy, heavy ? 0.48 : 0.38, 0.84 * jitter, 0.14);
+        break;
+      case 'unarmed_prism':
+        this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.kickSnap, heavy ? 0.56 : 0.44, rate, profile.reverb);
+        this.playCrystalShatter(1650 * jitter, 0.1, 0.05, 0);
+        break;
+      case 'unarmed_optic':
+        this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.kickSnap, heavy ? 0.56 : 0.44, rate, profile.reverb);
+        this.playNoiseSweep(0.065, 2100 * jitter, 580, heavy ? 0.15 : 0.09, 'bandpass', 1.8, 'grit', 0, 0.14, 0.002);
+        break;
+      case 'unarmed_gravity':
+        this.playBuffer(heavy ? this.bank.punchHeavy : this.bank.kickSnap, heavy ? 0.58 : 0.44, rate, profile.reverb);
+        this.playTone(160 * jitter, 46, 0.16, 'sine', heavy ? 0.18 : 0.12, 0, 0.24, 0.004);
+        break;
+      case 'unarmed_karate':
+      case 'unarmed_sprint':
+        this.playBuffer(heavy ? this.bank.kickSnap : this.bank.punchLight, heavy ? 0.64 : 0.52, rate, profile.reverb);
+        break;
+      case 'unarmed_frost':
+        this.playBuffer(heavy ? this.bank.kickSnap : this.bank.punchLight, heavy ? 0.62 : 0.5, rate, profile.reverb);
+        if (heavy) this.playNoiseSweep(0.08, 2800 * jitter, 900, 0.11, 'bandpass', 1.4, 'grit', 0, 0.16, 0.002);
+        break;
+      default:
+        this.playBuffer(
+          heavy ? this.bank.punchHeavy : Math.random() > 0.42 ? this.bank.punchLight : this.bank.kickSnap,
+          heavy ? 0.66 : 0.54,
+          rate,
+          heavy ? 0.18 : 0.12,
+        );
+        break;
     }
   }
 
@@ -678,46 +1106,29 @@ export class SoundSynth {
   public playEvent(ev: SimEvent): void {
     if (!this.ready || !this.bank) return;
     const jitter = 0.92 + Math.random() * 0.16;
-    const family = getWeaponFamily(ev.archetype);
+    const profile = getWeaponSoundProfile(ev.archetype);
+    this.currentPan = Math.max(-0.72, Math.min(0.72, (ev.x ?? 0) / 10.5));
 
     switch (ev.type) {
-      case 'swing': {
-        const heavySwing = (ev.intensity ?? 0.5) > 0.7;
-        if (family === 'blade') {
-          this.playBuffer(this.bank.steelSlash, heavySwing ? 0.42 : 0.28, (heavySwing ? 0.86 : 1.06) * jitter, 0.18);
-        } else if (family === 'axe') {
-          this.playBuffer(this.bank.whooshHeavy, heavySwing ? 0.46 : 0.34, 0.78 * jitter, 0.18);
-          this.playBuffer(this.bank.steelSlash, 0.22, 0.82 * jitter, 0.14);
-        } else if (family === 'chakram') {
-          this.playBuffer(this.bank.chakramZip, heavySwing ? 0.42 : 0.32, (heavySwing ? 0.9 : 1.08) * jitter, 0.16);
-        } else if (family === 'staff') {
-          this.playBuffer(heavySwing ? this.bank.whooshHeavy : this.bank.whooshLight, 0.36, 1.02 * jitter, 0.14);
-        } else if (family === 'flame') {
-          this.playBuffer(this.bank.emberBurst, heavySwing ? 0.36 : 0.24, 1.12 * jitter, 0.16);
-        } else if (family === 'heavy') {
-          this.playBuffer(this.bank.whooshHeavy, 0.42, 0.82 * jitter, 0.16);
-        } else {
-          this.playBuffer(
-            heavySwing ? this.bank.whooshHeavy : this.bank.whooshLight,
-            heavySwing ? 0.38 : 0.28,
-            jitter,
-            0.12,
-          );
-        }
+      case 'swing':
+        this.playWeaponSwing(profile, (ev.intensity ?? 0.5) > 0.7, jitter);
         break;
-      }
       case 'hit':
-        this.playBodyImpact(false, jitter, family);
+        this.playBodyImpact(false, jitter, profile);
         break;
       case 'heavyHit':
-        this.playBodyImpact(true, jitter, family);
+        this.playBodyImpact(true, jitter, profile);
         break;
       case 'block':
         this.playBuffer(this.bank.blockThud, 0.42, jitter, 0.14);
-        if (family === 'blade' || family === 'axe' || family === 'chakram') {
-          this.playBuffer(this.bank.steelClash, 0.24, 1.12 * jitter, 0.2);
-        } else if (family === 'staff') {
-          this.playBuffer(this.bank.staffCrack, 0.26, 1.1 * jitter, 0.14);
+        if (profile.id === 'baseball_bat' || profile.id === 'cloud_staff') {
+          this.playBuffer(profile.id === 'baseball_bat' ? this.bank.batCrack : this.bank.staffCrack, 0.28, 1.08 * jitter, 0.16);
+        } else if (profile.id === 'ship_anchor') {
+          this.playBuffer(this.bank.anchorChain, 0.3, 0.92 * jitter, 0.22);
+        } else if (profile.id === 'chain_whip') {
+          this.playBuffer(this.bank.whipCrack, 0.26, 1.05 * jitter, 0.18);
+        } else if (profile.metallic) {
+          this.playBuffer(this.bank.steelClash, 0.24, profile.hitRate * jitter, 0.2);
         }
         break;
       case 'parry':
@@ -744,7 +1155,6 @@ export class SoundSynth {
         }
         break;
       case 'jump':
-        // Pure athletic cloth-whoosh + subtle foot push-off — zero pitch beep!
         this.playBuffer(this.bank.whooshLight, 0.2, 1.18 * jitter, 0.08);
         this.playNoiseSweep(0.045, 460 * jitter, 170, 0.06, 'bandpass', 1.0, 'pink', 0, 0.05, 0.003);
         break;
@@ -782,6 +1192,7 @@ export class SoundSynth {
         this.playNoiseSweep(0.18, 3200, 950, 0.12, 'bandpass', 1.4, 'grit', 0, 0.24, 0.003);
         break;
       case 'timeSlow':
+        this.playBuffer(this.bank.rapierChime, 0.34, 0.78 * jitter, 0.32);
         this.playTone(260, 36, 0.42, 'sine', 0.22, 0, 0.36, 0.008);
         this.playNoiseSweep(0.28, 1100, 140, 0.12, 'lowpass', 1.3, 'pink', 0, 0.28, 0.01);
         break;
@@ -791,26 +1202,44 @@ export class SoundSynth {
         this.playBuffer(this.bank.punchHeavy, 0.34, 1.12 * jitter, 0.18);
         break;
       case 'projectileCast':
-        if (family === 'bow') {
-          this.playTone(195 * jitter, 92, 0.13, 'triangle', 0.14, 0, 0.16, 0.002);
-          this.playBuffer(this.bank.whooshLight, 0.3, 1.35 * jitter, 0.14, 0.01);
-        } else if (family === 'chakram') {
-          this.playBuffer(this.bank.chakramZip, 0.48, 1.04 * jitter, 0.2);
-        } else if (family === 'flame') {
-          this.playBuffer(this.bank.emberBurst, 0.48, 1.0 * jitter, 0.2);
+        if (profile.id === 'brush_bow') {
+          this.playBuffer(this.bank.bowTwang, 0.5, 1.05 * jitter, 0.18);
+          this.playBuffer(this.bank.whooshLight, 0.28, 1.35 * jitter, 0.14, 0.01);
+        } else if (profile.id === 'wind_chakram') {
+          this.playBuffer(this.bank.chakramZip, 0.5, 1.04 * jitter, 0.2);
+        } else if (profile.id === 'unarmed_flame') {
+          this.playBuffer(this.bank.emberBurst, 0.5, 1.0 * jitter, 0.2);
+        } else if (profile.id === 'volt_katana') {
+          this.playBuffer(this.bank.steelSlash, 0.46, 0.96 * jitter, 0.22);
+          this.playNoiseSweep(0.09, 2800 * jitter, 750, 0.15, 'bandpass', 1.8, 'grit', 0, 0.2, 0.002);
+        } else if (profile.id === 'cloud_staff') {
+          this.playBuffer(this.bank.staffCrack, 0.42, 0.95 * jitter, 0.2);
+          this.playBuffer(this.bank.whooshHeavy, 0.34, 1.15 * jitter, 0.2);
+        } else if (profile.id === 'boss_greatsword') {
+          this.playBuffer(this.bank.greatswordCleave, 0.52, 0.85 * jitter, 0.28);
         } else {
           this.playBuffer(this.bank.whooshHeavy, 0.34, 1.2 * jitter, 0.18);
           this.playBuffer(this.bank.blockThud, 0.2, 1.05 * jitter, 0.14);
         }
         break;
       case 'grab':
-        this.playBuffer(this.bank.blockThud, 0.36, 0.9 * jitter, 0.1);
+        if (ev.propKind === 'pipe') {
+          this.playBuffer(this.bank.pipeClang, 0.32, 1.2 * jitter, 0.12);
+        } else {
+          this.playBuffer(this.bank.blockThud, 0.36, 0.9 * jitter, 0.1);
+        }
         break;
       case 'throw':
-        this.playBuffer(this.bank.whooshHeavy, 0.46, 0.92 * jitter, 0.16);
+        this.playBuffer(this.bank.whooshHeavy, 0.46, (ev.propKind === 'pipe' ? 1.15 : 0.92) * jitter, 0.16);
         break;
       case 'propHit':
-        this.playBuffer(this.bank.blockThud, 0.32, (ev.propKind === 'glass' ? 1.32 : 0.84) * jitter, 0.14);
+        if (ev.propKind === 'pipe') {
+          this.playBuffer(this.bank.pipeClang, 0.42, jitter, 0.18);
+        } else if (ev.propKind === 'crate' || ev.propKind === 'desk') {
+          this.playBuffer(this.bank.staffCrack, 0.36, (ev.propKind === 'desk' ? 0.78 : 0.94) * jitter, 0.14);
+        } else {
+          this.playBuffer(this.bank.blockThud, 0.32, (ev.propKind === 'glass' ? 1.32 : 0.84) * jitter, 0.14);
+        }
         break;
       case 'propBreak':
         if (ev.propKind === 'glass') {
@@ -818,19 +1247,32 @@ export class SoundSynth {
             this.playCrystalShatter(1550 + Math.random() * 900, 0.13, 0.055, i * 0.022);
           }
           this.playNoiseSweep(0.22, 3600, 1100, 0.16, 'bandpass', 1.2, 'grit', 0, 0.26, 0.002);
+        } else if (ev.propKind === 'pipe') {
+          this.playBuffer(this.bank.pipeClang, 0.56, 0.88 * jitter, 0.24);
+          this.playBuffer(this.bank.heavySlam, 0.34, 1.05 * jitter, 0.18);
         } else {
-          this.playBuffer(this.bank.heavySlam, 0.48, 1.12 * jitter, 0.2);
+          this.playBuffer(this.bank.staffCrack, 0.48, 0.82 * jitter, 0.18);
+          this.playBuffer(this.bank.heavySlam, 0.44, 1.1 * jitter, 0.2);
         }
         break;
       case 'weaponPlant':
-        // Grounded forged-steel ground plunge + heavy earth slam
-        this.playBuffer(this.bank.steelClash, 0.54, 0.82 * jitter, 0.32);
-        this.playBuffer(this.bank.heavySlam, 0.62, 0.9 * jitter, 0.26, 0.008);
-        this.playBuffer(this.bank.taikoDrum, 0.44, 0.86 * jitter, 0.28, 0.02);
+        // Cinema sword/staff ground plunge + Hollywood sub-bass braam + heavy earth slam
+        this.playBuffer(this.bank.awakeningBraam, 0.62, 0.98 * jitter, 0.34, 0, this.currentPan * 0.5);
+        this.playBuffer(this.bank.steelClash, 0.54, 0.82 * jitter, 0.32, 0, this.currentPan);
+        this.playBuffer(this.bank.heavySlam, 0.62, 0.9 * jitter, 0.26, 0.008, this.currentPan);
+        break;
+      case 'clutchAwaken':
+        // Cinema Last-20% Awakening braam + character weapon flourish!
+        this.playBuffer(this.bank.awakeningBraam, 0.66, 1.0 * jitter, 0.36, 0, this.currentPan * 0.5);
+        this.playWeaponSwing(profile, true, jitter);
+        break;
+      case 'perfectDodge':
+        // Silky slow-mo cinema air-slip
+        this.playBuffer(this.bank.perfectDodgeSwoosh, 0.58, jitter, 0.26, 0, this.currentPan);
         break;
       case 'finisher':
-        this.playBuffer(this.bank.koImpact, 0.66, 1.06 * jitter, 0.32);
-        this.playBuffer(this.bank.steelClash, 0.38, 0.84 * jitter, 0.34, 0.014);
+        this.playBodyImpact(true, jitter, profile);
+        this.playBuffer(this.bank.koImpact, 0.64, 1.06 * jitter, 0.32);
         break;
       case 'ko':
         this.playBuffer(this.bank.koImpact, 0.82, 0.96, 0.38);
@@ -841,7 +1283,6 @@ export class SoundSynth {
         this.playBuffer(this.bank.koImpact, 0.68, 0.84, 0.36, 0.12);
         break;
       case 'roundStart':
-        // Deep martial-arts dojo taiko drum double-strike (zero chime beep)
         this.playBuffer(this.bank.taikoDrum, 0.48, 0.94, 0.24, 0);
         this.playBuffer(this.bank.taikoDrum, 0.56, 1.12, 0.28, 0.13);
         break;

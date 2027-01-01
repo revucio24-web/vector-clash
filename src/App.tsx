@@ -44,6 +44,7 @@ import {
   ShieldKind,
   StageConfig,
   UpgradeLevels,
+  VfxLevel,
 } from './game/sim/types';
 import { GameViewport, GameViewportHandle, MatchEndPayload } from './game/three/GameViewport';
 
@@ -52,6 +53,17 @@ const AUTOSTART =
   new URLSearchParams(window.location.search).get('autostart') === '1';
 
 const TUTORIAL_DONE_KEY = 'vector_clash_tutorial_done';
+const VFX_LEVEL_KEY = 'vector_clash_vfx_level';
+
+function loadVfxLevel(): VfxLevel {
+  try {
+    const v = localStorage.getItem(VFX_LEVEL_KEY);
+    if (v === 'high' || v === 'medium' || v === 'low') return v;
+  } catch {
+    // ignore storage errors
+  }
+  return 'high';
+}
 
 function detectCompactOrTouch(): boolean {
   if (typeof window === 'undefined') return false;
@@ -78,6 +90,7 @@ export default function App() {
   );
   const [snap, setSnap] = useState<HudSnapshot | null>(null);
   const [muted, setMuted] = useState(false);
+  const [vfxLevel, setVfxLevel] = useState<VfxLevel>(() => loadVfxLevel());
   const [touchEnabled, setTouchEnabled] = useState<boolean>(() => detectCompactOrTouch());
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [speedrunOpen, setSpeedrunOpen] = useState(false);
@@ -97,8 +110,23 @@ export default function App() {
   const handleCallout = useCallback((text: string, colorHex: string) => {
     setCallout((prev) => ({ text, colorHex, seq: (prev?.seq ?? 0) + 1 }));
     if (calloutTimerRef.current) window.clearTimeout(calloutTimerRef.current);
-    calloutTimerRef.current = window.setTimeout(() => setCallout(null), 950);
+    calloutTimerRef.current = window.setTimeout(() => setCallout(null), 1150);
   }, []);
+
+  const handleChangeVfxLevel = useCallback((next: VfxLevel) => {
+    setVfxLevel(next);
+    viewportRef.current?.setVfxLevel(next);
+    try {
+      localStorage.setItem(VFX_LEVEL_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleCycleVfxLevel = useCallback(() => {
+    const next: VfxLevel = vfxLevel === 'high' ? 'medium' : vfxLevel === 'medium' ? 'low' : 'high';
+    handleChangeVfxLevel(next);
+  }, [vfxLevel, handleChangeVfxLevel]);
 
   const t = TRANSLATIONS[lang] ?? TRANSLATIONS.de;
   const isRtl = isRtlLanguage(lang);
@@ -416,6 +444,7 @@ export default function App() {
         initialMode="quick"
         initialArchetype={selectedArchetype}
         initialStage={pendingQuick}
+        vfxLevel={vfxLevel}
       />
 
       {phase === 'title' && (
@@ -444,12 +473,14 @@ export default function App() {
           t={t}
           language={lang}
           muted={muted}
+          vfxLevel={vfxLevel}
           touchEnabled={touchEnabled}
           hideBanner={snap.mode === 'training' && tutorialStep !== null}
           speedrunBest={progress.speedrunBest?.[speedrunDuration] ?? 0}
           callout={callout}
           onToggleTouch={() => setTouchEnabled((v) => !v)}
           onToggleHitboxes={() => viewportRef.current?.setShowHitboxes(!(snap?.showHitboxes ?? false))}
+          onCycleVfx={handleCycleVfxLevel}
           onToggleMute={handleToggleMute}
           onPause={() => viewportRef.current?.setPhase('paused')}
         />
@@ -471,11 +502,14 @@ export default function App() {
       {phase === 'playing' && touchEnabled && snap && (
         <TouchControls
           t={t}
+          language={lang}
           meter={snap.p1Meter}
           canSlide={getFighterMeta(snap.p1Archetype).canSlide}
           canDash={getFighterMeta(snap.p1Archetype).canDash}
           specialCd={snap.p1SpecialCd}
           specialMaxCd={snap.p1SpecialMaxCd}
+          holdingPropCount={snap.p1HoldingCount}
+          nearProp={snap.p1NearProp}
           onHold={(a, d) => viewportRef.current?.setTouchHeld(a, d)}
           onPress={(a) => viewportRef.current?.triggerTouchPress(a)}
           onAxis={(x, y) => viewportRef.current?.setTouchAxis(x, y)}
@@ -489,6 +523,8 @@ export default function App() {
           isRtl={isRtl}
           snap={snap}
           reward={lastReward}
+          vfxLevel={vfxLevel}
+          onChangeVfxLevel={handleChangeVfxLevel}
           hasNextCampaignStage={hasNextCampaignStage}
           onResume={() => viewportRef.current?.setPhase('playing')}
           onRestart={() => viewportRef.current?.restartMatch()}
