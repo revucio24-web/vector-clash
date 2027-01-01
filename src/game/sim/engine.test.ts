@@ -2395,18 +2395,59 @@ test('speedrun mid-match arena swap keeps fighters on solid floor segments and r
   assert.ok(sim.props.length > 0, 'arena swap must freshly respawn valid arena props');
 });
 
-test('procedural cinema battle music and ambience degrade safely in headless environment', async () => {
-  const { SoundSynth } = await import('../audio/synth');
-  const synth = new SoundSynth();
-  assert.doesNotThrow(() => {
-    synth.setMusicMuted(false);
-    synth.startBattleMusic('sturm_zitadelle', false);
-    synth.setMusicIntensity(true);
-    synth.setMusicMuted(true);
-    synth.setMusicMuted(false);
-    synth.stopBattleMusic();
-    synth.dispose();
-  }, 'SoundSynth battle music controls must never throw without Web Audio');
+test('background music is removed, F/G/R trigger distinct moves, and dedicated action + Back/Exit buttons exist', async () => {
+  // 1. Background music loop completely removed
+  const synthSrc = readFileSync(resolve('src/game/audio/synth.ts'), 'utf8');
+  assert.equal(synthSrc.includes('startBattleMusic'), false, 'SoundSynth must not include background battle music');
+  const vpSrc = readFileSync(resolve('src/game/three/GameViewport.tsx'), 'utf8');
+  assert.equal(vpSrc.includes('startBattleMusic'), false, 'GameViewport must not start background battle music');
+
+  // 2. F (light) cycles light1 -> light2 -> light3 on rhythmic taps instead of repeating one stiff pose
+  const sim = createSimState('training', 'brawler', 'crimson', createQuickMatchStage('brawler', 0, 0.1, 'classic', 'wolken_dojo'));
+  clearBanner(sim);
+  const f = sim.fighters[0];
+  f.x = -2; f.y = 0; sim.fighters[1].x = 4;
+  const fIn = createEmptyInput();
+  fIn.lightPressed = true;
+  stepSim(sim, fIn, createEmptyInput());
+  assert.equal(f.state, 'light1', 'first F tap triggers light1 (Jab)');
+  for (let i = 0; i < 20; i++) stepSim(sim, createEmptyInput(), createEmptyInput());
+  stepSim(sim, fIn, createEmptyInput());
+  assert.equal(f.state, 'light2', 'second F tap advances cleanly to light2 (Hook Cross)');
+  for (let i = 0; i < 24; i++) stepSim(sim, createEmptyInput(), createEmptyInput());
+  stepSim(sim, fIn, createEmptyInput());
+  assert.equal(f.state, 'light3', 'third F tap advances cleanly to light3 (Rising Uppercut)');
+
+  // 3. G (heavy) is a distinct leg kick and R (special) triggers Special at >=25 meter OR Rising Uppercut below 25 meter
+  const gSim = createSimState('training', 'brawler', 'crimson', createQuickMatchStage('brawler', 0, 0.1));
+  clearBanner(gSim);
+  const gIn = createEmptyInput();
+  gIn.heavyPressed = true;
+  stepSim(gSim, gIn, createEmptyInput());
+  assert.equal(gSim.fighters[0].state, 'heavy', 'G triggers distinct heavy kick');
+  const animSrc = readFileSync(resolve('src/game/three/fighterAnimations.ts'), 'utf8');
+  assert.ok(/Solar High Roundhouse Kick[\s\S]{0,600}swingArc:\s*'kick'/.test(animSrc), 'brawler heavy G move must animate as a real leg kick');
+
+  const rSim = createSimState('training', 'brawler', 'crimson', createQuickMatchStage('brawler', 0, 0.1));
+  clearBanner(rSim);
+  rSim.fighters[0].meter = 10;
+  const rIn = createEmptyInput();
+  rIn.specialPressed = true;
+  stepSim(rSim, rIn, createEmptyInput());
+  assert.equal(rSim.fighters[0].state, 'light3', 'R below 25 meter grounded performs distinct Rising Uppercut instead of doing nothing');
+
+  // 4. Every action has its own dedicated Touch button and Back/Exit controls exist across UI
+  const touchSrc = readFileSync(resolve('src/components/TouchControls.tsx'), 'utf8');
+  for (const id of ['touch-attack', 'touch-heavy', 'touch-special', 'touch-finisher', 'touch-jump', 'touch-block', 'touch-dash', 'touch-slide', 'touch-grab']) {
+    assert.equal(touchSrc.includes(id), true, `TouchControls must render dedicated button ${id}`);
+  }
+  const hudSrc = readFileSync(resolve('src/components/GameHud.tsx'), 'utf8');
+  const statusSrc = readFileSync(resolve('src/components/StatusModal.tsx'), 'utf8');
+  const titleSrc = readFileSync(resolve('src/components/TitleOverlay.tsx'), 'utf8');
+  assert.equal(hudSrc.includes('hud-back-btn'), true, 'GameHud must provide a direct Back button');
+  assert.equal(statusSrc.includes('status-back-menu'), true, 'StatusModal must provide a Back button');
+  assert.equal(statusSrc.includes('status-exit-game'), true, 'StatusModal must provide an Exit Game button');
+  assert.equal(titleSrc.includes('title-exit-game'), true, 'TitleOverlay must provide an Exit Game button');
 });
 
 test('dynamic camera zooms in on close mobile fights, zooms out on distance, and follows fighters to arena edges', async () => {

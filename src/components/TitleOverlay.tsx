@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Globe, HelpCircle, Map, Play, ShoppingBag, Timer, Trophy, Users } from 'lucide-react';
+import { ChevronDown, Globe, HelpCircle, LogOut, Map, Play, ShoppingBag, Timer, Trophy, Users } from 'lucide-react';
 import {
   isRtlLanguage,
   LANGUAGE_LABELS,
@@ -23,6 +23,7 @@ interface TitleOverlayProps {
   onOpenSpeedrun: () => void;
   onOpenShop: () => void;
   onStartTutorial: () => void;
+  onExitGame: () => void;
 }
 
 export function TitleOverlay({
@@ -37,6 +38,7 @@ export function TitleOverlay({
   onOpenSpeedrun,
   onOpenShop,
   onStartTutorial,
+  onExitGame,
 }: TitleOverlayProps) {
   const [langOpen, setLangOpen] = useState(false);
   const isRtl = isRtlLanguage(language);
@@ -67,7 +69,7 @@ export function TitleOverlay({
               type="button"
               onClick={() => setLangOpen((o) => !o)}
               aria-label="Language"
-              className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/25 bg-[#0b1322]/92 px-4 py-2 font-mono text-sm font-bold text-white shadow-lg hover:border-amber-400 cursor-pointer"
+              className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/25 bg-[#0b1322]/92 px-3.5 py-2 font-mono text-sm font-bold text-white shadow-lg hover:border-amber-400 cursor-pointer"
             >
               <Globe className="h-4 w-4 text-amber-300" />
               {LANGUAGE_LABELS[language]}
@@ -98,6 +100,17 @@ export function TitleOverlay({
               </div>
             )}
           </div>
+          <button
+            type="button"
+            data-testid="title-exit-game"
+            onClick={onExitGame}
+            title="Spiel beenden"
+            aria-label="Spiel beenden"
+            className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-500/60 bg-rose-950/80 px-3.5 py-2 font-display text-sm font-bold text-rose-100 shadow-lg transition hover:border-rose-400 hover:bg-rose-900/90 cursor-pointer"
+          >
+            <LogOut className="h-4 w-4 text-rose-300" />
+            <span className="hidden sm:inline">Beenden</span>
+          </button>
         </div>
       </div>
 

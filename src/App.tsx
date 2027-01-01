@@ -64,15 +64,6 @@ const AUTOSTART =
 
 const TUTORIAL_DONE_KEY = 'vector_clash_tutorial_done';
 const VFX_LEVEL_KEY = 'vector_clash_vfx_level';
-const MUSIC_MUTED_KEY = 'vector_clash_music_muted';
-
-function loadMusicMuted(): boolean {
-  try {
-    return localStorage.getItem(MUSIC_MUTED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
 
 function loadVfxLevel(): VfxLevel {
   try {
@@ -111,7 +102,7 @@ export default function App() {
   );
   const [snap, setSnap] = useState<HudSnapshot | null>(null);
   const [muted, setMuted] = useState(false);
-  const [musicMuted, setMusicMuted] = useState<boolean>(() => loadMusicMuted());
+  const [exited, setExited] = useState(false);
   const [vfxLevel, setVfxLevel] = useState<VfxLevel>(() => loadVfxLevel());
   const [touchEnabled, setTouchEnabled] = useState<boolean>(() => detectCompactOrTouch());
   const [campaignOpen, setCampaignOpen] = useState(false);
@@ -456,17 +447,28 @@ export default function App() {
     });
   }, []);
 
-  const handleToggleMusic = useCallback(() => {
-    setMusicMuted((m) => {
-      const next = !m;
-      viewportRef.current?.setMusicMuted(next);
-      try {
-        localStorage.setItem(MUSIC_MUTED_KEY, next ? '1' : '0');
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+  const handleBackToMenu = useCallback(() => {
+    setTutorialStep(null);
+    setShopOpen(false);
+    setCampaignOpen(false);
+    setSpeedrunOpen(false);
+    setSelectOpen(false);
+    viewportRef.current?.setPhase('title');
+  }, []);
+
+  const handleExitGame = useCallback(() => {
+    setTutorialStep(null);
+    setShopOpen(false);
+    setCampaignOpen(false);
+    setSpeedrunOpen(false);
+    setSelectOpen(false);
+    viewportRef.current?.setPhase('paused');
+    setExited(true);
+    try {
+      window.close();
+    } catch {
+      // Browsers may block programmatic tab close; exited overlay handles fallback cleanly
+    }
   }, []);
 
   const handleNextStage = useCallback(() => {
@@ -508,11 +510,36 @@ export default function App() {
         initialMode="quick"
         initialArchetype={selectedArchetype}
         initialStage={pendingQuick}
-        initialMusicMuted={musicMuted}
         vfxLevel={vfxLevel}
       />
 
-      {phase === 'title' && (
+      {exited && (
+        <div
+          data-testid="game-exited-screen"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#060b16] p-6 text-center text-slate-100"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-[#0b1322] p-6 shadow-2xl">
+            <h1 className="font-display text-3xl font-black uppercase tracking-wider text-amber-300">
+              Spiel beendet
+            </h1>
+            <p className="mt-2 text-sm text-slate-300">
+              Du kannst diesen Browser-Tab oder die App jetzt schließen.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setExited(false);
+                viewportRef.current?.setPhase('title');
+              }}
+              className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-xl bg-amber-400 px-6 py-3 font-display text-base font-black uppercase tracking-wider text-slate-950 shadow-lg hover:bg-amber-300 cursor-pointer"
+            >
+              Spiel wieder öffnen
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!exited && phase === 'title' && (
         <TitleOverlay
           t={t}
           language={lang}
@@ -530,16 +557,16 @@ export default function App() {
           onStartTutorial={() =>
             launchStage(getGauntletStage(selectedArchetype, 1), 'training', selectedArchetype, true)
           }
+          onExitGame={handleExitGame}
         />
       )}
 
-      {(phase === 'playing' || phase === 'paused' || phase === 'gameover') && snap && (
+      {!exited && (phase === 'playing' || phase === 'paused' || phase === 'gameover') && snap && (
         <GameHud
           snap={snap}
           t={t}
           language={lang}
           muted={muted}
-          musicMuted={musicMuted}
           vfxLevel={vfxLevel}
           touchEnabled={touchEnabled}
           hideBanner={snap.mode === 'training' && tutorialStep !== null}
@@ -549,7 +576,7 @@ export default function App() {
           onToggleHitboxes={() => viewportRef.current?.setShowHitboxes(!(snap?.showHitboxes ?? false))}
           onCycleVfx={handleCycleVfxLevel}
           onToggleMute={handleToggleMute}
-          onToggleMusic={handleToggleMusic}
+          onBackToMenu={handleBackToMenu}
           onPause={() => viewportRef.current?.setPhase('paused')}
         />
       )}
@@ -584,7 +611,7 @@ export default function App() {
         />
       )}
 
-      {(phase === 'paused' || phase === 'gameover') && snap && (
+      {!exited && (phase === 'paused' || phase === 'gameover') && snap && (
         <StatusModal
           mode={phase}
           t={t}
@@ -593,8 +620,6 @@ export default function App() {
           reward={lastReward}
           vfxLevel={vfxLevel}
           onChangeVfxLevel={handleChangeVfxLevel}
-          musicMuted={musicMuted}
-          onToggleMusic={handleToggleMusic}
           hasNextCampaignStage={hasNextCampaignStage}
           onResume={() => viewportRef.current?.setPhase('playing')}
           onRestart={() => viewportRef.current?.restartMatch()}
@@ -603,10 +628,8 @@ export default function App() {
             setShopTab('upgrades');
             setShopOpen(true);
           }}
-          onTitle={() => {
-            setTutorialStep(null);
-            viewportRef.current?.setPhase('title');
-          }}
+          onTitle={handleBackToMenu}
+          onExitGame={handleExitGame}
         />
       )}
 

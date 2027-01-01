@@ -1,4 +1,4 @@
-import { Eye, Gamepad2, Music, Pause, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Eye, Gamepad2, Pause, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { getAbilityLabel, getMapName, getVariantLabel, LanguageCode, Translations } from '../game/i18n';
 import { getShieldDef } from '../game/sim/arsenal';
 import { getFighterMeta } from '../game/sim/roster';
@@ -9,7 +9,6 @@ interface GameHudProps {
   t: Translations;
   language?: LanguageCode;
   muted: boolean;
-  musicMuted?: boolean;
   vfxLevel?: VfxLevel;
   touchEnabled: boolean;
   hideBanner?: boolean;
@@ -19,7 +18,7 @@ interface GameHudProps {
   onToggleHitboxes?: () => void;
   onCycleVfx?: () => void;
   onToggleMute: () => void;
-  onToggleMusic?: () => void;
+  onBackToMenu: () => void;
   onPause: () => void;
 }
 
@@ -32,7 +31,6 @@ export function GameHud({
   t,
   language = 'de',
   muted,
-  musicMuted = false,
   vfxLevel = 'high',
   touchEnabled,
   hideBanner = false,
@@ -42,7 +40,7 @@ export function GameHud({
   onToggleHitboxes,
   onCycleVfx,
   onToggleMute,
-  onToggleMusic,
+  onBackToMenu,
   onPause,
 }: GameHudProps) {
   const p1 = getFighterMeta(snap.p1Archetype);
@@ -359,22 +357,16 @@ export function GameHud({
                 <Sparkles className="h-4 w-4" />
               </button>
             )}
-            {onToggleMusic && (
-              <button
-                type="button"
-                data-testid="hud-music-toggle"
-                onClick={onToggleMusic}
-                title={musicMuted ? 'Musik einschalten' : 'Musik ausschalten'}
-                aria-label="Musik umschalten"
-                className={`hidden rounded-lg border p-2 transition sm:inline-flex cursor-pointer ${
-                  !musicMuted
-                    ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
-                    : 'border-white/25 bg-slate-900 text-slate-400 hover:text-white'
-                }`}
-              >
-                <Music className="h-4 w-4" />
-              </button>
-            )}
+            <button
+              type="button"
+              data-testid="hud-back-btn"
+              onClick={onBackToMenu}
+              title={t.back}
+              aria-label={t.back}
+              className="rounded-lg border border-white/25 bg-slate-900 p-2 text-slate-100 hover:border-cyan-400 hover:text-white cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={onToggleMute}

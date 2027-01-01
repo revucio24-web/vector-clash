@@ -1229,7 +1229,7 @@ function tryTriggerMove(sim: SimState, f: FighterState, target: CombatState): bo
   if (move && f.meter < move.meterCost) return false;
 
   // Rhythmic per-attack cooldowns (crisp short cooldown on normal attacks, larger cooldown on Special)
-  if (target === 'light1' || target === 'heavy' || target === 'airAttack' || target === 'special') {
+  if (target === 'light1' || target === 'light2' || target === 'light3' || target === 'heavy' || target === 'airAttack' || target === 'special') {
     if (f.lastAttackState === target && f.repeatTimer > 0) f.repeatCount += 1;
     else f.repeatCount = 1;
     f.lastAttackState = target;
@@ -1784,10 +1784,23 @@ function stepFighter(sim: SimState, f: FighterState, opponent: FighterState, inp
   }
 
   if (consumeBuffer(f, 'finisher') && f.meter >= 50 && tryTriggerMove(sim, f, 'finisher')) { tickBuffer(f); return; }
-  if (consumeBuffer(f, 'special') && f.meter >= 25 && tryTriggerMove(sim, f, 'special')) { tickBuffer(f); return; }
+  if (consumeBuffer(f, 'special')) {
+    if (f.meter >= 25 && tryTriggerMove(sim, f, 'special')) { tickBuffer(f); return; }
+    // When under 25% meter on the ground, R executes the fighter's distinct Rising Uppercut / Spin technique so R always feels alive!
+    if (f.grounded && f.meter < 25 && tryTriggerMove(sim, f, 'light3')) { tickBuffer(f); return; }
+  }
   if (consumeBuffer(f, 'grab') && tryTriggerMove(sim, f, 'grab')) { tickBuffer(f); return; }
   if (consumeBuffer(f, 'heavy') && tryTriggerMove(sim, f, (f.grounded || f.grabbedPropIds.length > 0) ? 'heavy' : 'airAttack')) { tickBuffer(f); return; }
-  if (consumeBuffer(f, 'light') && tryTriggerMove(sim, f, f.grounded ? 'light1' : 'airAttack')) { tickBuffer(f); return; }
+  if (consumeBuffer(f, 'light')) {
+    // Fluid 3-hit combo progression even on rhythmic taps so F alternates Punch -> Cross -> Uppercut instead of repeating one stiff pose
+    let nextLight: CombatState = 'airAttack';
+    if (f.grounded) {
+      if (f.repeatTimer > 0 && f.lastAttackState === 'light1') nextLight = 'light2';
+      else if (f.repeatTimer > 0 && f.lastAttackState === 'light2') nextLight = 'light3';
+      else nextLight = 'light1';
+    }
+    if (tryTriggerMove(sim, f, nextLight)) { tickBuffer(f); return; }
+  }
   if (consumeBuffer(f, 'dash') && meta.canDash && f.dashCooldown <= 0) { enterState(f, 'dash'); tickBuffer(f); return; }
   if (consumeBuffer(f, 'slide') && f.grounded && meta.canSlide) { enterState(f, 'slide'); tickBuffer(f); return; }
 

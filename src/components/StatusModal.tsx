@@ -1,4 +1,4 @@
-import { ArrowRight, Coins, Music, Play, RotateCcw, ShoppingBag, Star } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Coins, LogOut, Play, RotateCcw, ShoppingBag, Star } from 'lucide-react';
 import { Translations } from '../game/i18n';
 import { getFighterMeta } from '../game/sim/roster';
 import { FighterArchetype, HudSnapshot, VfxLevel } from '../game/sim/types';
@@ -23,14 +23,13 @@ interface StatusModalProps {
   reward: RewardSummary | null;
   vfxLevel?: VfxLevel;
   onChangeVfxLevel?: (level: VfxLevel) => void;
-  musicMuted?: boolean;
-  onToggleMusic?: () => void;
   hasNextCampaignStage?: boolean;
   onResume: () => void;
   onRestart: () => void;
   onNextStage: () => void;
   onOpenShop: () => void;
   onTitle: () => void;
+  onExitGame: () => void;
 }
 
 export function StatusModal({
@@ -41,14 +40,13 @@ export function StatusModal({
   reward,
   vfxLevel = 'high',
   onChangeVfxLevel,
-  musicMuted = false,
-  onToggleMusic,
   hasNextCampaignStage = true,
   onResume,
   onRestart,
   onNextStage,
   onOpenShop,
   onTitle,
+  onExitGame,
 }: StatusModalProps) {
   const isPause = mode === 'paused';
   const won = snap.winnerId === 0;
@@ -120,49 +118,31 @@ export function StatusModal({
           )}
         </div>
 
-        {isPause && (onChangeVfxLevel || onToggleMusic) && (
+        {isPause && onChangeVfxLevel && (
           <div className="mt-4 rounded-lg border border-slate-800 bg-slate-900/75 p-3">
-            {onChangeVfxLevel && (
-              <>
-                <div className="mb-2 text-center font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
-                  Effekte &amp; Grafik
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {([
-                    ['high', 'Kino'],
-                    ['medium', 'Mittel'],
-                    ['low', 'Kompakt'],
-                  ] as const).map(([lvl, label]) => (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => onChangeVfxLevel(lvl)}
-                      className={`min-h-[42px] rounded-lg border py-2 font-mono text-xs font-extrabold uppercase transition sm:text-sm cursor-pointer ${
-                        vfxLevel === lvl
-                          ? 'border-amber-400 bg-amber-400 text-slate-950'
-                          : 'border-slate-700 bg-slate-950/70 text-slate-100 hover:border-slate-500'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {onToggleMusic && (
-              <button
-                type="button"
-                onClick={onToggleMusic}
-                className={`mt-2.5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border py-2 font-mono text-xs font-bold uppercase transition sm:text-sm cursor-pointer ${
-                  !musicMuted
-                    ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200'
-                    : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:text-white'
-                }`}
-              >
-                <Music className="h-4 w-4" />
-                <span>Kampfmusik &amp; Atmosphäre: {musicMuted ? 'AUS' : 'AN'}</span>
-              </button>
-            )}
+            <div className="mb-2 text-center font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
+              Effekte &amp; Grafik
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                ['high', 'Kino'],
+                ['medium', 'Mittel'],
+                ['low', 'Kompakt'],
+              ] as const).map(([lvl, label]) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => onChangeVfxLevel(lvl)}
+                  className={`min-h-[42px] rounded-lg border py-2 font-mono text-xs font-extrabold uppercase transition sm:text-sm cursor-pointer ${
+                    vfxLevel === lvl
+                      ? 'border-amber-400 bg-amber-400 text-slate-950'
+                      : 'border-slate-700 bg-slate-950/70 text-slate-100 hover:border-slate-500'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
@@ -293,20 +273,32 @@ export function StatusModal({
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
+              data-testid="status-back-menu"
+              onClick={onTitle}
+              className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-cyan-400/50 bg-slate-900 py-2.5 text-sm font-bold text-cyan-100 hover:border-cyan-300 cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4 text-cyan-300" />
+              Zurück
+            </button>
+            <button
+              type="button"
               onClick={onOpenShop}
               className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-amber-400/55 bg-slate-900 py-2.5 text-sm font-bold text-amber-200 hover:border-amber-300 cursor-pointer"
             >
               <ShoppingBag className="h-4 w-4 text-amber-300" />
               Shop
             </button>
-            <button
-              type="button"
-              onClick={onTitle}
-              className="min-h-[46px] rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-sm font-bold text-slate-100 hover:border-slate-500 cursor-pointer"
-            >
-              {t.menu}
-            </button>
           </div>
+
+          <button
+            type="button"
+            data-testid="status-exit-game"
+            onClick={onExitGame}
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-rose-500/55 bg-rose-950/45 py-2.5 text-sm font-bold text-rose-200 hover:border-rose-400 hover:bg-rose-950/70 cursor-pointer"
+          >
+            <LogOut className="h-4 w-4 text-rose-300" />
+            Spiel beenden
+          </button>
         </div>
       </div>
     </div>

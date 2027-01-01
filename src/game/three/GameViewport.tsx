@@ -87,7 +87,6 @@ export interface GameViewportHandle {
   ) => void;
   setPhase: (phase: GamePhase) => void;
   setMuted: (muted: boolean) => void;
-  setMusicMuted: (muted: boolean) => void;
   setVfxLevel: (level: VfxLevel) => void;
   setShowHitboxes: (show: boolean) => void;
   respawnProps: () => void;
@@ -108,7 +107,6 @@ interface GameViewportProps {
   initialMode: GameMode;
   initialArchetype: FighterArchetype;
   initialStage: StageConfig;
-  initialMusicMuted?: boolean;
   vfxLevel?: VfxLevel;
 }
 
@@ -160,7 +158,6 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       initialMode,
       initialArchetype,
       initialStage,
-      initialMusicMuted = false,
       vfxLevel = 'high',
     },
     ref,
@@ -236,7 +233,6 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         st.resetCamera?.();
         st.renderNow?.();
         st.synth.unlock();
-        st.synth.startBattleMusic(stage.theme, false);
         callbacksRef.current.onPhaseChange('playing');
         callbacksRef.current.onSnapshot(buildHudSnapshot(st.sim, 'playing', st.showHitboxes, 0));
       },
@@ -263,7 +259,6 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         st.resetCamera?.();
         st.renderNow?.();
         st.synth.unlock();
-        st.synth.startBattleMusic(nextStage.theme, false);
         callbacksRef.current.onPhaseChange('playing');
         callbacksRef.current.onSnapshot(buildHudSnapshot(st.sim, 'playing', st.showHitboxes, 0));
       },
@@ -311,15 +306,11 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         document.body.dataset.state = phase;
         if (phase === 'playing') {
           st.synth.unlock();
-          st.synth.startBattleMusic(st.sim.stage.theme, false);
-        } else {
-          st.synth.stopBattleMusic();
         }
         callbacksRef.current.onPhaseChange(phase);
         callbacksRef.current.onSnapshot(buildHudSnapshot(st.sim, phase, st.showHitboxes, 0));
       },
       setMuted: (m) => stateRef.current.synth.setMuted(m),
-      setMusicMuted: (m) => stateRef.current.synth.setMusicMuted(m),
       setVfxLevel: (level) => {
         stateRef.current.vfxLevel = level;
       },
@@ -355,7 +346,6 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
     useEffect(() => {
       const container = mountRef.current;
       if (!container) return;
-      stateRef.current.synth.setMusicMuted(initialMusicMuted);
 
       const isSoftwareGl = (() => {
         const gl = document.createElement('canvas').getContext('webgl2');
@@ -1043,12 +1033,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         stateRef.current.touchAxisX = 0; stateRef.current.touchAxisY = 0;
       };
       const onVis = () => {
-        if (document.hidden) {
-          clearKeys();
-          stateRef.current.synth.stopBattleMusic();
-        } else if (stateRef.current.phase === 'playing') {
-          stateRef.current.synth.startBattleMusic(stateRef.current.sim.stage.theme, false);
-        }
+        if (document.hidden) clearKeys();
       };
       window.addEventListener('keydown', onKeyDown, { passive: false });
       window.addEventListener('keyup', onKeyUp);
@@ -1211,13 +1196,6 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         const sim = stateRef.current.sim;
         if (sim.stage.theme !== lastAppliedTheme) {
           applyThemeFn(sim.stage.theme);
-          if (stateRef.current.phase === 'playing') {
-            const intense =
-              Boolean(sim.fighters[0].awakened) ||
-              Boolean(sim.fighters[1].awakened) ||
-              (sim.roundsWon[0] >= sim.stage.roundsToWin - 1 && sim.roundsWon[1] >= sim.stage.roundsToWin - 1);
-            stateRef.current.synth.startBattleMusic(sim.stage.theme, intense);
-          }
         }
         const f0 = sim.fighters[0]; const f1 = sim.fighters[1];
         const halfW = getArenaHalfWidth(sim.stage.theme);
@@ -1603,18 +1581,9 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
           updateVisuals(dt);
           renderFrame();
 
-          const intenseMusic =
-            Boolean(st.sim.fighters[0].awakened) ||
-            Boolean(st.sim.fighters[1].awakened) ||
-            (st.sim.mode !== 'speedrun' &&
-              st.sim.roundsWon[0] >= st.sim.stage.roundsToWin - 1 &&
-              st.sim.roundsWon[1] >= st.sim.stage.roundsToWin - 1);
-          st.synth.setMusicIntensity(intenseMusic);
-
           if (st.sim.matchOver && !st.reportedEnd) {
             st.reportedEnd = true;
             st.phase = 'gameover';
-            st.synth.stopBattleMusic();
             document.body.dataset.state = 'gameover';
             callbacksRef.current.onMatchEnd({
               stage: st.sim.stage,

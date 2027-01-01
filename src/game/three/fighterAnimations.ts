@@ -130,10 +130,11 @@ const ATTACK_CHOREOGRAPHY: Record<FighterArchetype, Record<AttackSlot, AttackCho
       swingArc: 'upper',
     },
     heavy: {
-      windup: { pelvisY: 0.76, torsoRotZ: 0.48, torsoRotY: -0.62, rShZ: -1.38, rElZ: 0.52, lShZ: 1.28, lElZ: 0.64, lHipZ: -0.46, rHipZ: 0.4 },
-      active: { pelvisY: 0.81, torsoRotZ: -0.56, torsoRotY: 0.66, rShZ: 1.54, rElZ: 0.05, lShZ: -0.85, lElZ: 0.78, lHipZ: -0.58, rHipZ: 0.62, rKneeZ: -0.36 },
-      recovery: { pelvisY: 0.85, torsoRotZ: -0.22, rShZ: 0.95, rElZ: 0.65 },
-      swingArc: 'punch',
+      // Solar High Roundhouse Kick — unmistakable heavy leg kick!
+      windup: { pelvisY: 0.84, pelvisRotZ: -0.22, torsoRotZ: 0.34, torsoRotY: -0.52, rHipZ: -0.56, rKneeZ: -1.32, lShZ: 1.24, rShZ: -0.64 },
+      active: { pelvisY: 0.94, pelvisRotZ: 0.36, torsoRotZ: 0.24, torsoRotY: 0.56, rHipZ: 1.72, rKneeZ: -0.02, lHipZ: -0.46, rShZ: -0.96, lShZ: 1.38 },
+      recovery: { pelvisY: 0.87, pelvisRotZ: 0.04, torsoRotZ: -0.08, rHipZ: 0.36, rKneeZ: -0.42 },
+      swingArc: 'kick',
     },
     airAttack: {
       windup: { pelvisY: 0.91, torsoRotZ: 0.26, rShZ: -0.68, rElZ: 1.22, rHipZ: 0.92, rKneeZ: -1.38 },
@@ -301,10 +302,11 @@ const ATTACK_CHOREOGRAPHY: Record<FighterArchetype, Record<AttackSlot, AttackCho
       swingArc: 'slam',
     },
     heavy: {
-      windup: { pelvisY: 0.91, torsoRotZ: 0.3, lShZ: 2.65, rShZ: 2.65, lElZ: 0, rElZ: 0 },
-      active: { pelvisY: 0.88, torsoRotZ: -0.68, lShZ: 1.15, rShZ: 1.15, lElZ: 0, rElZ: 0, rHipZ: 0.42 },
-      recovery: { pelvisY: 0.94, torsoRotZ: -0.18, lShZ: 0.3, rShZ: 0.3 },
-      swingArc: 'slam',
+      // Stiff Signpost Front-Snap Kick!
+      windup: { pelvisY: 0.93, torsoRotZ: 0.22, rHipZ: -0.52, rKneeZ: 0, lShZ: 1.2, rShZ: -0.6, lElZ: 0, rElZ: 0 },
+      active: { pelvisY: 0.96, pelvisRotZ: 0.28, torsoRotZ: 0.18, rHipZ: 1.62, rKneeZ: 0, lHipZ: -0.34, lShZ: 1.45, rShZ: -0.85, lElZ: 0, rElZ: 0 },
+      recovery: { pelvisY: 0.94, pelvisRotZ: 0, torsoRotZ: 0, rHipZ: 0.22, rKneeZ: 0 },
+      swingArc: 'kick',
     },
     airAttack: {
       windup: { pelvisY: 0.94, torsoRotZ: 0.1, lShZ: 1.5, rShZ: -1.5, lElZ: 0, rElZ: 0 },
@@ -887,10 +889,11 @@ const ATTACK_CHOREOGRAPHY: Record<FighterArchetype, Record<AttackSlot, AttackCho
       swingArc: 'upper',
     },
     heavy: {
-      windup: { pelvisY: 0.74, torsoRotZ: 0.54, rShZ: -1.52, rElZ: 0.72, lShZ: 1.38, lHipZ: -0.5, rHipZ: 0.46 },
-      active: { pelvisY: 0.81, torsoRotZ: -0.64, rShZ: 1.62, rElZ: 0.03, lShZ: -1.02, rHipZ: 0.68, lHipZ: -0.62 },
-      recovery: { pelvisY: 0.85, torsoRotZ: -0.22 },
-      swingArc: 'punch',
+      // Blazing Spinning Heel Kick!
+      windup: { pelvisY: 0.82, pelvisRotZ: -0.24, torsoRotZ: 0.32, torsoRotY: 0.64, lHipZ: -0.52, lKneeZ: -1.34, rShZ: 1.28, lShZ: -0.78 },
+      active: { pelvisY: 0.98, pelvisRotZ: 0.42, torsoRotZ: 0.22, torsoRotY: -0.68, lHipZ: 1.78, lKneeZ: -0.02, rHipZ: -0.48, lShZ: -1.04, rShZ: 1.42 },
+      recovery: { pelvisY: 0.87, pelvisRotZ: 0.04, torsoRotZ: -0.1, lHipZ: 0.32 },
+      swingArc: 'kick',
     },
     airAttack: {
       windup: { pelvisY: 0.96, torsoRotZ: 0.24, rShZ: 2.42, lShZ: 2.24 },
@@ -1005,10 +1008,11 @@ const ATTACK_CHOREOGRAPHY: Record<FighterArchetype, Record<AttackSlot, AttackCho
       swingArc: 'kick',
     },
     heavy: {
-      windup: { pelvisY: 0.8, torsoRotZ: 0.34, lShZ: -0.68, rShZ: -0.78, lElZ: 1.34, rElZ: 1.34 },
-      active: { pelvisY: 0.85, torsoRotZ: -0.52, lShZ: 1.68, rShZ: 1.62, lElZ: 0.02, rElZ: 0.02, rHipZ: 0.62, lHipZ: -0.48 },
-      recovery: { pelvisY: 0.88, torsoRotZ: -0.16 },
-      swingArc: 'thrust',
+      // Tactical Precision Side-Thrust Kick!
+      windup: { pelvisY: 0.86, pelvisRotZ: -0.18, torsoRotZ: 0.26, rHipZ: -0.48, rKneeZ: -1.38, lShZ: 1.18, rShZ: -0.52 },
+      active: { pelvisY: 0.95, pelvisRotZ: 0.38, torsoRotZ: 0.28, rHipZ: 1.68, rKneeZ: -0.02, lHipZ: -0.44, lShZ: 1.44, rShZ: -0.92 },
+      recovery: { pelvisY: 0.88, pelvisRotZ: 0.04, torsoRotZ: -0.06, rHipZ: 0.34 },
+      swingArc: 'kick',
     },
     airAttack: {
       windup: { pelvisY: 0.95, torsoRotZ: 0.22, rHipZ: 0.56, rKneeZ: -1.22 },
@@ -1120,10 +1124,11 @@ const ATTACK_CHOREOGRAPHY: Record<FighterArchetype, Record<AttackSlot, AttackCho
       swingArc: 'upper',
     },
     heavy: {
-      windup: { pelvisY: 0.75, torsoRotZ: 0.52, lShZ: 2.12, rShZ: 2.08, lElZ: 0.44, rElZ: 0.44 },
-      active: { pelvisY: 0.82, torsoRotZ: -0.62, lShZ: 0.96, rShZ: 0.96, lElZ: 0.10, rElZ: 0.10, rHipZ: 0.68, lHipZ: -0.46 },
-      recovery: { pelvisY: 0.85, torsoRotZ: -0.2 },
-      swingArc: 'slam',
+      // Sumo High-Leg Shiko Stomp Kick!
+      windup: { pelvisY: 0.84, pelvisRotZ: -0.22, torsoRotZ: 0.32, rHipZ: 1.42, rKneeZ: -1.12, lShZ: 1.56, rShZ: -0.74 },
+      active: { pelvisY: 0.92, pelvisRotZ: 0.34, torsoRotZ: 0.2, rHipZ: 1.64, rKneeZ: -0.04, lHipZ: -0.42, lShZ: 1.48, rShZ: -0.96 },
+      recovery: { pelvisY: 0.85, pelvisRotZ: 0.04, torsoRotZ: -0.12, rHipZ: 0.38 },
+      swingArc: 'kick',
     },
     airAttack: {
       windup: { pelvisY: 0.92, torsoRotZ: 0.28, rShZ: 1.85, lShZ: 1.85 },
@@ -1531,10 +1536,11 @@ const ATTACK_CHOREOGRAPHY: Record<FighterArchetype, Record<AttackSlot, AttackCho
       swingArc: 'kick',
     },
     heavy: {
-      windup: { pelvisY: 0.78, torsoRotZ: 0.36, lShZ: 0.22, lElZ: 1.62, rShZ: 0.22, rElZ: 1.62, lHipZ: -0.42, rHipZ: 0.42, lKneeZ: -0.34, rKneeZ: -0.34 },
-      active: { pelvisY: 0.88, torsoRotZ: -0.42, lShZ: 1.68, lElZ: 0.04, rShZ: 1.68, rElZ: 0.04, rHipZ: 0.58, lHipZ: -0.52, rKneeZ: -0.28 },
-      recovery: { pelvisY: 0.90, torsoRotZ: -0.08, lShZ: 0.98, rShZ: 0.98 },
-      swingArc: 'thrust',
+      // Orbital Crescent Spin-Kick!
+      windup: { pelvisY: 0.92, pelvisRotZ: -0.2, torsoRotZ: 0.24, torsoRotY: -0.58, rHipZ: -0.46, rKneeZ: -1.26, lShZ: 1.38, rShZ: -0.72 },
+      active: { pelvisY: 1.0, pelvisRotZ: 0.44, torsoRotZ: 0.22, torsoRotY: 0.62, rHipZ: 1.76, rKneeZ: -0.02, lHipZ: -0.48, lShZ: 1.62, rShZ: -1.04 },
+      recovery: { pelvisY: 0.90, pelvisRotZ: 0.04, torsoRotZ: -0.06, rHipZ: 0.34 },
+      swingArc: 'kick',
     },
     airAttack: {
       windup: { pelvisY: 0.98, torsoRotZ: 0.22, lShZ: 2.08, rShZ: 2.08, lElZ: 0.48, rElZ: 0.48 },
