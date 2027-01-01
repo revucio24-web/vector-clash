@@ -383,13 +383,14 @@ export default function App() {
   }, []);
 
   const handleTogglePauseKey = useCallback(() => {
+    if (exited) return;
     if (shopOpen) { setShopOpen(false); return; }
     if (campaignOpen) { setCampaignOpen(false); return; }
     if (speedrunOpen) { setSpeedrunOpen(false); return; }
     if (selectOpen) { setSelectOpen(false); return; }
     if (phase === 'playing') viewportRef.current?.setPhase('paused');
     else if (phase === 'paused') viewportRef.current?.setPhase('playing');
-  }, [phase, shopOpen, campaignOpen, speedrunOpen, selectOpen]);
+  }, [exited, phase, shopOpen, campaignOpen, speedrunOpen, selectOpen]);
 
   const handleBuyUpgrade = useCallback((key: keyof UpgradeLevels) => {
     setProgress((prev) => {
@@ -463,6 +464,7 @@ export default function App() {
     setSpeedrunOpen(false);
     setSelectOpen(false);
     viewportRef.current?.setPhase('paused');
+    viewportRef.current?.setMuted(true);
     setExited(true);
     try {
       window.close();
@@ -529,6 +531,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setExited(false);
+                viewportRef.current?.setMuted(muted);
                 viewportRef.current?.setPhase('title');
               }}
               className="mt-5 flex min-h-[50px] w-full items-center justify-center rounded-xl bg-amber-400 px-6 py-3 font-display text-base font-black uppercase tracking-wider text-slate-950 shadow-lg hover:bg-amber-300 cursor-pointer"

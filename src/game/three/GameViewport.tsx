@@ -239,7 +239,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       restartMatch: () => {
         const st = stateRef.current;
         let nextStage = st.lastStage;
-        if (st.mode === 'quick' && !st.lastStage.mapLocked) {
+        if ((st.mode === 'quick' || st.mode === 'versus') && !st.lastStage.mapLocked) {
           const picked = pickNextRandomMap(st.lastStage.theme);
           nextStage = {
             ...st.lastStage,

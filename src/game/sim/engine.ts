@@ -655,6 +655,58 @@ function sanitizeHeldProps(sim: SimState, f: FighterState): void {
   f.grabbedPropId = valid.length > 0 ? valid[valid.length - 1] : null;
 }
 
+function releaseHeldProps(sim: SimState, f: FighterState): void {
+  for (const p of sim.props) {
+    if (p.heldBy === f.id) {
+      p.heldBy = null;
+      p.thrownBy = null;
+      p.vx = f.vx * 0.35;
+      p.vy = Math.max(1.5, f.vy * 0.25);
+      p.grounded = false;
+    }
+  }
+  f.grabbedPropId = null;
+  f.grabbedPropIds = [];
+}
+
+function resetFighterRespawnState(sim: SimState, f: FighterState, spawnX: number, invulnFrames: number, label: string): void {
+  releaseHeldProps(sim, f);
+  f.hp = f.maxHp;
+  f.ghostHp = f.maxHp;
+  f.meter = 0;
+  f.weaponDropped = false;
+  f.awakened = false;
+  f.awakeningFrames = 0;
+  f.trappedFrames = 0;
+  f.slowedFrames = 0;
+  f.frostImmuneFrames = 0;
+  f.shockTicks = 0;
+  f.shockTimer = 0;
+  f.hasteFrames = 0;
+  f.specialCooldown = 0;
+  f.dashCooldown = 0;
+  f.attackCooldown = 0;
+  f.comboCount = 0;
+  f.comboTimer = 0;
+  f.ragdollAngle = 0;
+  f.ragdollAngVel = 0;
+  f.ragdollIntensity = 0;
+  f.squashX = 1;
+  f.squashY = 1;
+  f.x = spawnX;
+  f.y = 2.4;
+  f.vx = 0;
+  f.vy = 0;
+  f.grounded = false;
+  f.invulnFrames = invulnFrames;
+  f.shieldHp = f.maxShieldHp;
+  f.shieldUsesLeft = f.shieldMaxUses;
+  f.shieldBlockEngaged = false;
+  f.shieldBlockedHitThisGuard = false;
+  f.buffer.length = 0;
+  enterState(f, 'jump', label);
+}
+
 function findGrabbableProp(sim: SimState, f: FighterState): ArenaProp | null {
   const sc = getFighterMeta(f.archetype).bodyScale;
   const fCenterY = f.y + 0.95 * sc;
@@ -1088,23 +1140,7 @@ function applyDamageAndKnockback(
       const nextMeta = getFighterMeta(nextArch);
       defender.archetype = nextArch;
       defender.maxHp = nextMeta.baseHp;
-      defender.hp = defender.maxHp;
-      defender.ghostHp = defender.maxHp;
-      defender.meter = 0;
-      defender.weaponDropped = false;
-      defender.awakened = false;
-      defender.awakeningFrames = 0;
-      defender.x = layout.spawnX[1];
-      defender.y = 2.4;
-      defender.vx = 0;
-      defender.vy = 0;
-      defender.grounded = false;
-      defender.invulnFrames = 40;
-      defender.shieldHp = defender.maxShieldHp;
-      defender.shieldUsesLeft = defender.shieldMaxUses;
-      defender.grabbedPropId = null;
-      defender.grabbedPropIds = [];
-      enterState(defender, 'jump', 'New Challenger');
+      resetFighterRespawnState(sim, defender, layout.spawnX[1], 40, 'New Challenger');
 
       sim.hitstopFrames = 8;
       sim.cameraZoomPulse = 0.55;
@@ -1113,24 +1149,13 @@ function applyDamageAndKnockback(
       sim.roundBannerText = `KO #${sim.speedrunKOCount}!`;
       return;
     } else {
+      const layout = getArenaLayout(sim.stage.theme);
       sim.speedrunStreak = 0;
-      defender.hp = defender.maxHp;
-      defender.ghostHp = defender.maxHp;
-      defender.meter = 0;
-      defender.x = 0;
-      defender.y = 2.4;
-      defender.vx = 0;
-      defender.vy = 0;
-      defender.grounded = false;
-      defender.invulnFrames = 60;
-      defender.shieldHp = defender.maxShieldHp;
-      defender.shieldUsesLeft = defender.shieldMaxUses;
-      defender.grabbedPropId = null;
-      defender.grabbedPropIds = [];
-      enterState(defender, 'jump', 'Respawn');
+      resetFighterRespawnState(sim, defender, layout.spawnX[0], 60, 'Respawn');
 
       sim.hitstopFrames = 8;
       sim.cameraZoomPulse = 0.5;
+      sim.cameraTrauma = 0.35;
       sim.roundBannerFrames = 45;
       sim.roundBannerText = 'RESPAWN';
       return;
@@ -1138,6 +1163,7 @@ function applyDamageAndKnockback(
   }
 
   if (defender.hp <= 0 && sim.mode !== 'training') {
+    releaseHeldProps(sim, defender);
     enterState(defender, 'ko', 'K.O.');
     defender.ragdollIntensity = 1;
     defender.ragdollAngVel = -hitDir * 12;
@@ -1737,15 +1763,18 @@ function stepFighter(sim: SimState, f: FighterState, opponent: FighterState, inp
     f.vx *= 0.84;
     const inCancelWindow = f.hasHitThisMove || f.stateFrame >= move.startup + move.active;
     if (inCancelWindow) {
-      if (consumeBuffer(f, 'finisher') && move.cancelInto.includes('finisher') && f.meter >= 50 && tryTriggerMove(sim, f, 'finisher')) { tickBuffer(f); return; }
-      if (consumeBuffer(f, 'special') && move.cancelInto.includes('special') && f.meter >= 25 && tryTriggerMove(sim, f, 'special')) { tickBuffer(f); return; }
-      if (consumeBuffer(f, 'heavy') && move.cancelInto.includes('heavy') && tryTriggerMove(sim, f, 'heavy')) { tickBuffer(f); return; }
-      if (consumeBuffer(f, 'light')) {
-        if (f.state === 'light1' && move.cancelInto.includes('light2') && tryTriggerMove(sim, f, 'light2')) { tickBuffer(f); return; }
-        if (f.state === 'light2' && move.cancelInto.includes('light3') && tryTriggerMove(sim, f, 'light3')) { tickBuffer(f); return; }
+      if (move.cancelInto.includes('finisher') && f.meter >= 50 && consumeBuffer(f, 'finisher') && tryTriggerMove(sim, f, 'finisher')) { tickBuffer(f); return; }
+      if (move.cancelInto.includes('special') && f.meter >= 25 && f.specialCooldown <= 0 && consumeBuffer(f, 'special') && tryTriggerMove(sim, f, 'special')) { tickBuffer(f); return; }
+      if (f.grounded && f.meter < 25 && f.state !== 'light3' && consumeBuffer(f, 'special') && tryTriggerMove(sim, f, 'light3')) { tickBuffer(f); return; }
+      if (move.cancelInto.includes('heavy') && consumeBuffer(f, 'heavy') && tryTriggerMove(sim, f, 'heavy')) { tickBuffer(f); return; }
+      if ((f.state === 'light1' && move.cancelInto.includes('light2')) || (f.state === 'light2' && move.cancelInto.includes('light3'))) {
+        if (consumeBuffer(f, 'light')) {
+          if (f.state === 'light1' && tryTriggerMove(sim, f, 'light2')) { tickBuffer(f); return; }
+          if (f.state === 'light2' && tryTriggerMove(sim, f, 'light3')) { tickBuffer(f); return; }
+        }
       }
-      if (consumeBuffer(f, 'dash') && meta.canDash && f.dashCooldown <= 0 && move.cancelInto.includes('dash')) { enterState(f, 'dash'); tickBuffer(f); return; }
-      if (consumeBuffer(f, 'jump') && move.cancelInto.includes('jump') && f.grounded) { f.vy = JUMP_VEL; f.grounded = false; enterState(f, 'jump'); tickBuffer(f); return; }
+      if (meta.canDash && f.dashCooldown <= 0 && move.cancelInto.includes('dash') && consumeBuffer(f, 'dash')) { enterState(f, 'dash'); tickBuffer(f); return; }
+      if (move.cancelInto.includes('jump') && f.grounded && consumeBuffer(f, 'jump')) { f.vy = JUMP_VEL; f.grounded = false; enterState(f, 'jump'); tickBuffer(f); return; }
     }
     if (f.stateFrame >= move.startup + move.active + move.recovery) enterState(f, f.grounded ? 'idle' : 'jump');
     applyPhysicsAndCollisions(sim, f, false);
@@ -2075,23 +2104,7 @@ function applyPhysicsAndCollisions(sim: SimState, f: FighterState, allowBounce: 
         const nextMeta = getFighterMeta(nextArch);
         f.archetype = nextArch;
         f.maxHp = nextMeta.baseHp;
-        f.hp = f.maxHp;
-        f.ghostHp = f.maxHp;
-        f.meter = 0;
-        f.weaponDropped = false;
-        f.awakened = false;
-        f.awakeningFrames = 0;
-        f.x = layout.spawnX[1];
-        f.y = 2.4;
-        f.vx = 0;
-        f.vy = 0;
-        f.grounded = false;
-        f.invulnFrames = 40;
-        f.shieldHp = f.maxShieldHp;
-        f.shieldUsesLeft = f.shieldMaxUses;
-        f.grabbedPropId = null;
-        f.grabbedPropIds = [];
-        enterState(f, 'jump', 'New Challenger');
+        resetFighterRespawnState(sim, f, layout.spawnX[1], 40, 'New Challenger');
 
         sim.cameraZoomPulse = 0.5;
         sim.cameraTrauma = 0.4;
@@ -2099,20 +2112,7 @@ function applyPhysicsAndCollisions(sim: SimState, f: FighterState, allowBounce: 
         sim.roundBannerText = `RING OUT #${sim.speedrunKOCount}!`;
       } else {
         sim.speedrunStreak = 0;
-        f.hp = f.maxHp;
-        f.ghostHp = f.maxHp;
-        f.meter = 0;
-        f.x = 0;
-        f.y = 2.4;
-        f.vx = 0;
-        f.vy = 0;
-        f.grounded = false;
-        f.invulnFrames = 60;
-        f.shieldHp = f.maxShieldHp;
-        f.shieldUsesLeft = f.shieldMaxUses;
-        f.grabbedPropId = null;
-        f.grabbedPropIds = [];
-        enterState(f, 'jump', 'Respawn');
+        resetFighterRespawnState(sim, f, layout.spawnX[0], 60, 'Respawn');
 
         sim.roundBannerFrames = 45;
         sim.roundBannerText = 'RESPAWN';
@@ -2121,6 +2121,7 @@ function applyPhysicsAndCollisions(sim: SimState, f: FighterState, allowBounce: 
     }
     if (sim.fighters[0].state === 'ko' || sim.fighters[1].state === 'ko') return;
     const winnerId: 0 | 1 = f.id === 0 ? 1 : 0;
+    releaseHeldProps(sim, f);
     f.hp = 0;
     enterState(f, 'ko', 'RING OUT!');
     sim.slowMoFrames = 54;

@@ -248,13 +248,13 @@ export function TouchControls({
           <span>{holdingProp ? `${throwLabel} (${holdingPropCount}×)` : t.grab}</span>
         </button>
 
-        {/* Dedicated Slide Button right beside joystick */}
+        {/* Dedicated Slide Button: positioned cleanly diagonally above/beside joystick so 360px phones never overlap Block */}
         {canSlide && (
           <button
             type="button"
             data-testid="touch-slide"
             {...pressProps('slide')}
-            className={`${roundBtn} h-[56px] w-[56px] sm:h-[64px] sm:w-[64px] ${smokyGlass}`}
+            className={`${roundBtn} absolute left-[106px] bottom-[92px] h-[54px] w-[54px] sm:static sm:h-[64px] sm:w-[64px] [@media(max-height:460px)]:bottom-[82px] ${smokyGlass}`}
           >
             <Footprints className="h-4 w-4 sm:h-5 sm:w-5" />
             <span className={`mt-0.5 text-[11px] font-extrabold leading-none sm:text-xs ${labelShadow}`}>

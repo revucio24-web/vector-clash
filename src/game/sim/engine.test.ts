@@ -2507,3 +2507,50 @@ test('dynamic camera zooms in on close mobile fights, zooms out on distance, and
   });
   assert.ok(edgeLeft.lookX <= -11.4, `camera must follow fighters to the left arena edge (got lookX=${edgeLeft.lookX.toFixed(2)})`);
 });
+
+test('bugfix regressions: speedrun respawn avoids center chasms, releases held props on KO/ring-out, and resets status cleanly', () => {
+  // 1. Speedrun P1 ring-out on center-chasm map (himmel_bruecke) must respawn on solid floor segment, NOT at x=0 chasm!
+  const chasmTheme = 'himmel_bruecke' as const;
+  const sim = createSimState('speedrun', 'brawler', 'crimson', createQuickMatchStage('brawler', 0, 0.2, 'classic', chasmTheme), undefined, undefined, undefined, 60);
+  clearBanner(sim);
+  const p1 = sim.fighters[0];
+  const prop = sim.props[0];
+  prop.heldBy = 0;
+  p1.grabbedPropId = prop.id;
+  p1.grabbedPropIds = [prop.id];
+  p1.slowedFrames = 40;
+  p1.shockTicks = 2;
+  p1.ragdollAngle = 1.2;
+  p1.awakened = true;
+  p1.x = 0;
+  p1.y = -8.5; // below RING_OUT_Y
+  p1.vy = -5;
+  stepSim(sim, createEmptyInput(), createEmptyInput());
+
+  const segs = getArenaFloorSegments(chasmTheme);
+  const overSolid = segs.some((s) => p1.x >= s.x - s.w * 0.5 && p1.x <= s.x + s.w * 0.5);
+  assert.equal(overSolid, true, `speedrun P1 respawn on chasm map must land over solid deck (got x=${p1.x})`);
+  assert.equal(prop.heldBy, null, 'speedrun ring-out respawn must cleanly release held props');
+  assert.equal(p1.slowedFrames, 0, 'speedrun respawn must clear slowedFrames');
+  assert.equal(p1.shockTicks, 0, 'speedrun respawn must clear shockTicks');
+  assert.equal(p1.ragdollAngle, 0, 'speedrun respawn must reset ragdollAngle');
+  assert.equal(p1.awakened, false, 'speedrun respawn must reset awakened flag');
+
+  // 2. Normal match KO releases any held prop so it does not stay stuck floating on the KO ragdoll
+  const koSim = createSimState('quick', 'brawler', 'crimson', createQuickMatchStage('brawler', 0, 0.2, 'classic', 'wolken_dojo'));
+  clearBanner(koSim);
+  const atk = koSim.fighters[0];
+  const def = koSim.fighters[1];
+  const defProp = koSim.props[0];
+  defProp.heldBy = 1;
+  def.grabbedPropId = defProp.id;
+  def.grabbedPropIds = [defProp.id];
+  atk.x = 0; atk.y = 0; atk.facing = 1;
+  def.x = 0.85; def.y = 0; def.facing = -1; def.hp = 4;
+  atk.state = 'heavy';
+  atk.stateFrame = getMoveData('brawler', 'heavy')!.startup;
+  stepSim(koSim, createEmptyInput(), createEmptyInput());
+  assert.equal(def.state, 'ko', 'heavy hit must KO low-HP defender');
+  assert.equal(defProp.heldBy, null, 'KO must immediately release held prop from defeated fighter');
+  assert.equal(def.grabbedPropIds.length, 0, 'KO fighter grabbedPropIds must be emptied');
+});
