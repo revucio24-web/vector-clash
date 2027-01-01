@@ -67,7 +67,7 @@ export function InstallPwaButton({ language }: { language: LanguageCode }) {
     <button
       type="button"
       onClick={handleInstall}
-      className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-cyan-400/60 bg-cyan-500/25 px-3 py-2 font-mono text-xs font-bold text-cyan-100 transition hover:border-cyan-300 hover:bg-cyan-500/35 sm:text-sm cursor-pointer"
+      className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-cyan-400/65 bg-cyan-500/25 px-3.5 py-2 font-mono text-sm font-bold text-cyan-100 transition hover:border-cyan-300 hover:bg-cyan-500/35 cursor-pointer"
     >
       <Download className="h-4 w-4 text-cyan-300" />
       <span>{INSTALL_LABELS[language] ?? 'Install'}</span>

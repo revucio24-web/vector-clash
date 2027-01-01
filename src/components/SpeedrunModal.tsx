@@ -83,7 +83,7 @@ export function SpeedrunModal({ isOpen, onClose, onStartSpeedrun, progress }: Sp
             <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
               Rundendauer wählen
             </label>
-            <div className="mt-2 grid grid-cols-5 gap-1.5">
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
               {PRESET_OPTIONS.map((opt) => {
                 const active = !isCustom && selectedSeconds === opt.seconds;
                 const presetBest = progress.speedrunBest?.[opt.seconds] ?? 0;
@@ -92,14 +92,14 @@ export function SpeedrunModal({ isOpen, onClose, onStartSpeedrun, progress }: Sp
                     key={opt.seconds}
                     type="button"
                     onClick={() => handleSelectPreset(opt.seconds)}
-                    className={`flex flex-col items-center rounded-lg py-2.5 font-display text-xs font-bold transition cursor-pointer ${
+                    className={`flex min-h-[54px] flex-col items-center justify-center rounded-xl py-2.5 font-display text-sm font-bold transition cursor-pointer ${
                       active
-                        ? 'border border-amber-400 bg-amber-400/20 text-amber-300 shadow-sm'
-                        : 'border border-slate-700/60 bg-slate-900/60 text-slate-200 hover:border-slate-500 hover:bg-slate-800'
+                        ? 'border-2 border-amber-400 bg-amber-400/20 text-amber-300 shadow-sm'
+                        : 'border border-slate-700/70 bg-slate-900/75 text-slate-100 hover:border-slate-500 hover:bg-slate-800'
                     }`}
                   >
                     <span>{opt.label}</span>
-                    <span className={`mt-0.5 font-mono text-[11px] ${presetBest > 0 ? 'text-amber-300' : 'text-slate-500'}`}>
+                    <span className={`mt-0.5 font-mono text-xs ${presetBest > 0 ? 'text-amber-300' : 'text-slate-400'}`}>
                       {presetBest > 0 ? `★ ${presetBest}` : '–'}
                     </span>
                   </button>
@@ -167,17 +167,17 @@ export function SpeedrunModal({ isOpen, onClose, onStartSpeedrun, progress }: Sp
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-400 transition hover:bg-slate-800 hover:text-white cursor-pointer"
+            className="min-h-[46px] rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-300 transition hover:bg-slate-800 hover:text-white cursor-pointer"
           >
             Abbrechen
           </button>
             <button
               type="button"
               onClick={handleLaunch}
-              className="flex min-h-[44px] items-center gap-2 rounded-xl bg-amber-400 px-6 py-2.5 font-display text-sm font-extrabold uppercase tracking-wider text-slate-950 shadow-[0_4px_20px_rgba(251,191,36,0.35)] transition hover:bg-amber-300 cursor-pointer"
+              className="flex min-h-[52px] items-center gap-2 rounded-xl bg-amber-400 px-6 py-3 font-display text-base font-black uppercase tracking-wider text-slate-950 shadow-[0_4px_20px_rgba(251,191,36,0.35)] transition hover:bg-amber-300 cursor-pointer"
             >
-              <Play className="h-4 w-4 fill-slate-950" />
-              Speedrun Starten ({Math.round(currentSeconds)}s)
+              <Play className="h-5 w-5 fill-slate-950" />
+              Starten ({Math.round(currentSeconds)}s)
             </button>
         </div>
       </div>

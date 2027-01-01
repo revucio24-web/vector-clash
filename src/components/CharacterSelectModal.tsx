@@ -256,26 +256,26 @@ export function CharacterSelectModal({
                   type="button"
                   data-testid="versus-slot-p1"
                   onClick={() => setPickingSlot(0)}
-                  className={`flex min-h-[42px] items-center justify-between rounded-lg border px-3 py-2 font-mono text-xs font-bold transition cursor-pointer ${
+                  className={`flex min-h-[48px] flex-col items-start justify-center gap-0.5 rounded-lg border px-3 py-2 font-mono text-xs font-bold transition sm:flex-row sm:items-center sm:justify-between cursor-pointer ${
                     activeSlot === 0
                       ? 'border-amber-400 bg-amber-400/20 text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
                       : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'
                   }`}
                 >
-                  <span>SPIELER 1 (WASD / Pad 1)</span>
+                  <span>SPIELER 1</span>
                   <span className="truncate font-display text-sm text-white">{p1Fighter.name}</span>
                 </button>
                 <button
                   type="button"
                   data-testid="versus-slot-p2"
                   onClick={() => setPickingSlot(1)}
-                  className={`flex min-h-[42px] items-center justify-between rounded-lg border px-3 py-2 font-mono text-xs font-bold transition cursor-pointer ${
+                  className={`flex min-h-[48px] flex-col items-start justify-center gap-0.5 rounded-lg border px-3 py-2 font-mono text-xs font-bold transition sm:flex-row sm:items-center sm:justify-between cursor-pointer ${
                     activeSlot === 1
                       ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.28)]'
                       : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'
                   }`}
                 >
-                  <span>SPIELER 2 (Pfeile / Pad 2)</span>
+                  <span>SPIELER 2</span>
                   <span className="truncate font-display text-sm text-white">{enemy.name}</span>
                 </button>
               </div>
@@ -337,10 +337,10 @@ export function CharacterSelectModal({
                           </span>
                         </div>
                       </div>
-                      <div className="mt-1.5 truncate font-display text-sm font-bold leading-tight text-white sm:text-[15px]">
+                      <div className="mt-1.5 truncate font-display text-[15px] font-bold leading-tight text-white">
                         {f.name}
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-[11px] font-semibold">
+                      <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-xs font-semibold">
                         <span
                           className={`rounded px-1.5 py-0.5 border ${
                             hasWeapon
@@ -356,14 +356,14 @@ export function CharacterSelectModal({
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 truncate font-mono text-[11px] font-semibold text-cyan-300">
+                      <div className="mt-1 truncate font-mono text-xs font-semibold text-cyan-300">
                         {getAbilityLabel(t, f.ability)}
                       </div>
                     </div>
 
                     <div
-                      className={`mt-1.5 w-full rounded-md py-1 text-center font-mono text-xs font-bold uppercase ${
-                        active ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-200'
+                      className={`mt-1.5 w-full rounded-md py-1.5 text-center font-mono text-xs font-extrabold uppercase ${
+                        active ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-100'
                       }`}
                     >
                       {active ? t.selected : t.select}
@@ -384,13 +384,13 @@ export function CharacterSelectModal({
                   type="button"
                   data-testid="map-random"
                   onClick={() => onSelectMap('random')}
-                  className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-xs font-bold transition cursor-pointer ${
+                  className={`flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-xs font-bold transition cursor-pointer ${
                     selectedMap === 'random'
                       ? 'border-amber-400 bg-amber-400 text-slate-950'
                       : 'border-slate-700/80 bg-slate-900 text-amber-200 hover:border-amber-400'
                   }`}
                 >
-                  <Dices className="h-3.5 w-3.5" />
+                  <Dices className="h-4 w-4" />
                   {t.randomArena}
                 </button>
                 {ALL_MAPS.map((m) => {
@@ -401,10 +401,10 @@ export function CharacterSelectModal({
                       type="button"
                       data-testid={`map-btn-${m.theme}`}
                       onClick={() => onSelectMap(m.theme)}
-                      className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs font-semibold transition cursor-pointer ${
+                      className={`min-h-[38px] rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold transition cursor-pointer ${
                         activeMap
                           ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                          : 'border-slate-700/80 bg-slate-900 text-slate-200 hover:border-slate-500'
+                          : 'border-slate-700/80 bg-slate-900 text-slate-100 hover:border-slate-500'
                       }`}
                     >
                       {getMapName(t, m.theme)}
@@ -472,10 +472,10 @@ export function CharacterSelectModal({
                     key={mode}
                     type="button"
                     onClick={() => setPoseMode(mode)}
-                    className={`rounded-md border py-1.5 font-mono text-[11px] font-bold transition cursor-pointer ${
+                    className={`min-h-[38px] rounded-md border py-1.5 font-mono text-xs font-bold transition cursor-pointer ${
                       poseMode === mode
                         ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
-                        : 'border-slate-700/80 bg-slate-900 text-slate-300 hover:border-slate-500 hover:text-white'
+                        : 'border-slate-700/80 bg-slate-900 text-slate-200 hover:border-slate-500 hover:text-white'
                     }`}
                   >
                     {label}
@@ -551,9 +551,9 @@ export function CharacterSelectModal({
               type="button"
               onClick={onRerollOpponent}
               title={t.randomEnemy}
-              className="shrink-0 rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-slate-200 hover:border-cyan-400 hover:text-white cursor-pointer"
+              className="flex min-h-[46px] min-w-[46px] shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-100 hover:border-cyan-400 hover:text-white cursor-pointer"
             >
-              <Shuffle className="h-4 w-4" />
+              <Shuffle className="h-5 w-5" />
             </button>
           </div>
 
@@ -561,7 +561,7 @@ export function CharacterSelectModal({
             type="button"
             data-start="true"
             onClick={onFight}
-            className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-2.5 font-display text-base font-extrabold uppercase tracking-wider text-slate-950 shadow-lg hover:bg-amber-300 sm:w-auto cursor-pointer"
+            className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-7 py-3 font-display text-lg font-black uppercase tracking-wider text-slate-950 shadow-lg hover:bg-amber-300 sm:min-h-[48px] sm:w-auto sm:text-base cursor-pointer"
           >
             <Swords className="h-5 w-5" />
             {isVersus ? '1v1 STARTEN' : t.fight}

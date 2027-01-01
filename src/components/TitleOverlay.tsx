@@ -53,8 +53,8 @@ export function TitleOverlay({
     >
       {/* Top Bar: Normal-Mode Wins + PWA Install + 9-Language Dropdown */}
       <div dir={isRtl ? 'rtl' : 'ltr'} className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-h-[40px] items-center gap-2 rounded-xl border border-white/15 bg-[#0b1322]/85 px-3.5 py-2 text-sm font-mono text-white shadow-lg">
-          <Trophy className="h-4 w-4 text-amber-300" />
+        <div className="flex min-h-[44px] items-center gap-2 rounded-xl border border-white/20 bg-[#0b1322]/90 px-4 py-2 text-sm font-mono text-white shadow-lg sm:text-base">
+          <Trophy className="h-4 w-4 text-amber-300 sm:h-5 sm:w-5" />
           <span className="font-bold">
             {progress.quickWins} {t.wins}
           </span>
@@ -67,15 +67,15 @@ export function TitleOverlay({
               type="button"
               onClick={() => setLangOpen((o) => !o)}
               aria-label="Language"
-              className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/25 bg-[#0b1322]/90 px-3.5 py-2 font-mono text-xs font-bold text-white shadow-lg hover:border-amber-400 sm:text-sm cursor-pointer"
+              className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/25 bg-[#0b1322]/92 px-4 py-2 font-mono text-sm font-bold text-white shadow-lg hover:border-amber-400 cursor-pointer"
             >
               <Globe className="h-4 w-4 text-amber-300" />
               {LANGUAGE_LABELS[language]}
-              <ChevronDown className="h-3.5 w-3.5 text-slate-300" />
+              <ChevronDown className="h-4 w-4 text-slate-300" />
             </button>
             {langOpen && (
               <div
-                className={`absolute ${isRtl ? 'left-0' : 'right-0'} z-40 mt-2 grid w-52 grid-cols-1 gap-1 rounded-xl border border-slate-700 bg-[#0b1322] p-2 shadow-2xl`}
+                className={`absolute ${isRtl ? 'left-0' : 'right-0'} z-40 mt-2 grid w-56 grid-cols-1 gap-1 rounded-xl border border-slate-700 bg-[#0b1322] p-2 shadow-2xl`}
               >
                 {LANGUAGE_LIST.map((code) => (
                   <button
@@ -85,14 +85,14 @@ export function TitleOverlay({
                       onChangeLanguage(code);
                       setLangOpen(false);
                     }}
-                    className={`flex min-h-[40px] items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold transition cursor-pointer ${
+                    className={`flex min-h-[44px] items-center justify-between rounded-lg px-3.5 py-2 text-sm font-semibold transition cursor-pointer ${
                       language === code
                         ? 'bg-amber-400 text-slate-950'
                         : 'text-slate-100 hover:bg-slate-800'
                     }`}
                   >
                     <span>{LANGUAGE_NAMES[code]}</span>
-                    <span className="font-mono text-xs opacity-80">{LANGUAGE_LABELS[code]}</span>
+                    <span className="font-mono text-xs opacity-85">{LANGUAGE_LABELS[code]}</span>
                   </button>
                 ))}
               </div>
@@ -101,11 +101,11 @@ export function TitleOverlay({
         </div>
       </div>
 
-      {/* Upper Title Lockup + Mobile-Friendly Action Grid */}
-      <div className="pointer-events-none flex flex-1 flex-col items-center justify-start pt-4 text-center sm:pt-6 [@media(max-height:500px)]:pt-1">
+      {/* Upper Title Lockup + Clear Hierarchical Mobile Action Menu */}
+      <div className="pointer-events-none flex flex-1 flex-col items-center justify-start pt-3 text-center sm:pt-6 [@media(max-height:500px)]:pt-1">
         <svg
           viewBox="0 0 640 108"
-          className="w-[min(92vw,370px)] sm:w-[440px] md:w-[500px] [@media(max-height:500px)]:w-[270px] drop-shadow-[0_6px_22px_rgba(0,0,0,0.55)]"
+          className="w-[min(92vw,370px)] sm:w-[440px] md:w-[500px] [@media(max-height:500px)]:w-[240px] drop-shadow-[0_6px_22px_rgba(0,0,0,0.55)]"
           aria-label="Vector Clash"
         >
           <defs>
@@ -151,36 +151,24 @@ export function TitleOverlay({
           <path d="M108 88 L570 88 L556 93 L94 93 Z" fill="url(#vcCyan)" opacity="0.9" />
         </svg>
 
-        <div className="pointer-events-auto mt-4 flex w-full max-w-[360px] flex-col items-center gap-2.5 px-1 sm:mt-5 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:justify-center [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:w-auto [@media(max-height:500px)]:max-w-none [@media(max-height:500px)]:flex-row">
+        <div className="pointer-events-auto mt-4 flex w-full max-w-[390px] flex-col items-center gap-3 px-1 sm:mt-5 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:justify-center [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:w-auto [@media(max-height:500px)]:max-w-none [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:flex-wrap [@media(max-height:500px)]:justify-center">
+          {/* Primary Hero CTA: Bold & Prominent */}
           <button
             type="button"
             data-start="true"
             onClick={onPlay}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-xl bg-amber-400 px-8 py-3.5 font-display text-lg font-extrabold uppercase tracking-wider text-slate-950 shadow-[0_8px_28px_rgba(251,191,36,0.5)] transition hover:bg-amber-300 active:scale-[0.98] sm:w-auto sm:text-base [@media(max-height:500px)]:min-h-[42px] [@media(max-height:500px)]:w-auto [@media(max-height:500px)]:py-2.5 [@media(max-height:500px)]:text-sm cursor-pointer"
+            className="flex min-h-[58px] w-full items-center justify-center gap-2.5 rounded-2xl bg-amber-400 px-8 py-3.5 font-display text-xl font-black uppercase tracking-wider text-slate-950 shadow-[0_8px_28px_rgba(251,191,36,0.52)] transition hover:bg-amber-300 active:scale-[0.98] sm:min-h-[52px] sm:w-auto sm:text-lg [@media(max-height:500px)]:min-h-[46px] [@media(max-height:500px)]:w-auto [@media(max-height:500px)]:px-6 [@media(max-height:500px)]:py-2.5 [@media(max-height:500px)]:text-base cursor-pointer"
           >
-            <Play className="h-5 w-5 fill-slate-950" />
+            <Play className="h-6 w-6 fill-slate-950 sm:h-5 sm:w-5" />
             {t.play}
           </button>
 
-          <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:justify-center [@media(max-height:500px)]:flex [@media(max-height:500px)]:w-auto">
-            <button
-              type="button"
-              onClick={onOpenShop}
-              className="relative flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-amber-400/65 bg-[#0b1322]/92 px-4 py-3 font-display text-sm font-bold uppercase tracking-wider text-amber-100 shadow-lg transition hover:border-amber-300 hover:text-white active:scale-[0.98] [@media(max-height:500px)]:min-h-[42px] [@media(max-height:500px)]:py-2 cursor-pointer"
-            >
-              <ShoppingBag className="h-4 w-4 shrink-0 text-amber-300" />
-              <span>Shop</span>
-              {rewardBadge > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-500 px-1.5 font-mono text-xs font-bold text-white shadow">
-                  {rewardBadge}
-                </span>
-              )}
-            </button>
-
+          {/* Secondary Modes: Clean 2x2 Grid on Mobile with Clear 15px Labels */}
+          <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:justify-center [@media(max-height:500px)]:flex [@media(max-height:500px)]:w-auto [@media(max-height:500px)]:flex-wrap [@media(max-height:500px)]:justify-center">
             <button
               type="button"
               onClick={onOpenCampaign}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-cyan-400/65 bg-[#0b1322]/92 px-4 py-3 font-display text-sm font-bold uppercase tracking-wider text-cyan-100 shadow-lg transition hover:border-cyan-300 hover:text-white active:scale-[0.98] [@media(max-height:500px)]:min-h-[42px] [@media(max-height:500px)]:py-2 cursor-pointer"
+              className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-cyan-400/70 bg-[#0b1322]/94 px-4 py-3 font-display text-[15px] font-bold uppercase tracking-wide text-cyan-100 shadow-lg transition hover:border-cyan-300 hover:text-white active:scale-[0.98] [@media(max-height:500px)]:min-h-[44px] [@media(max-height:500px)]:px-3.5 [@media(max-height:500px)]:py-2 [@media(max-height:500px)]:text-sm cursor-pointer"
             >
               <Map className="h-4 w-4 shrink-0 text-cyan-300" />
               <span>{t.campaign}</span>
@@ -188,18 +176,9 @@ export function TitleOverlay({
 
             <button
               type="button"
-              onClick={onOpenSpeedrun}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-amber-400/65 bg-[#0b1322]/92 px-4 py-3 font-display text-sm font-bold uppercase tracking-wider text-amber-100 shadow-lg transition hover:border-amber-300 hover:text-white active:scale-[0.98] [@media(max-height:500px)]:min-h-[42px] [@media(max-height:500px)]:py-2 cursor-pointer"
-            >
-              <Timer className="h-4 w-4 shrink-0 text-amber-300" />
-              <span>Speedrun</span>
-            </button>
-
-            <button
-              type="button"
               data-testid="open-versus-btn"
               onClick={onOpenVersus}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-emerald-400/65 bg-[#0b1322]/92 px-4 py-3 font-display text-sm font-bold uppercase tracking-wider text-emerald-100 shadow-lg transition hover:border-emerald-300 hover:text-white active:scale-[0.98] [@media(max-height:500px)]:min-h-[42px] [@media(max-height:500px)]:py-2 cursor-pointer"
+              className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-emerald-400/70 bg-[#0b1322]/94 px-4 py-3 font-display text-[15px] font-bold uppercase tracking-wide text-emerald-100 shadow-lg transition hover:border-emerald-300 hover:text-white active:scale-[0.98] [@media(max-height:500px)]:min-h-[44px] [@media(max-height:500px)]:px-3.5 [@media(max-height:500px)]:py-2 [@media(max-height:500px)]:text-sm cursor-pointer"
             >
               <Users className="h-4 w-4 shrink-0 text-emerald-300" />
               <span>1v1 Lokal</span>
@@ -207,8 +186,32 @@ export function TitleOverlay({
 
             <button
               type="button"
+              onClick={onOpenSpeedrun}
+              className="flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-amber-400/70 bg-[#0b1322]/94 px-4 py-3 font-display text-[15px] font-bold uppercase tracking-wide text-amber-100 shadow-lg transition hover:border-amber-300 hover:text-white active:scale-[0.98] [@media(max-height:500px)]:min-h-[44px] [@media(max-height:500px)]:px-3.5 [@media(max-height:500px)]:py-2 [@media(max-height:500px)]:text-sm cursor-pointer"
+            >
+              <Timer className="h-4 w-4 shrink-0 text-amber-300" />
+              <span>Speedrun</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenShop}
+              className="relative flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-amber-400/70 bg-[#0b1322]/94 px-4 py-3 font-display text-[15px] font-bold uppercase tracking-wide text-amber-100 shadow-lg transition hover:border-amber-300 hover:text-white active:scale-[0.98] [@media(max-height:500px)]:min-h-[44px] [@media(max-height:500px)]:px-3.5 [@media(max-height:500px)]:py-2 [@media(max-height:500px)]:text-sm cursor-pointer"
+            >
+              <ShoppingBag className="h-4 w-4 shrink-0 text-amber-300" />
+              <span>Shop</span>
+              {rewardBadge > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-6 min-w-[24px] items-center justify-center rounded-full bg-rose-500 px-1.5 font-mono text-xs font-extrabold text-white shadow">
+                  {rewardBadge}
+                </span>
+              )}
+            </button>
+
+            {/* Compact Tertiary Utility Pill: Tutorial */}
+            <button
+              type="button"
               onClick={onStartTutorial}
-              className="col-span-2 flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/30 bg-[#0b1322]/90 px-4 py-2.5 font-display text-sm font-bold uppercase tracking-wider text-slate-100 shadow-lg transition hover:border-white/60 active:scale-[0.98] sm:col-span-1 sm:min-h-[48px] sm:py-3 [@media(max-height:500px)]:col-span-1 [@media(max-height:500px)]:min-h-[42px] [@media(max-height:500px)]:py-2 cursor-pointer"
+              className="col-span-2 mx-auto flex min-h-[42px] w-auto min-w-[164px] items-center justify-center gap-2 rounded-full border border-white/30 bg-[#0b1322]/88 px-5 py-2 font-display text-sm font-bold uppercase tracking-wider text-slate-100 shadow-md transition hover:border-white/60 active:scale-[0.98] sm:col-span-1 sm:mx-0 sm:min-h-[52px] sm:min-w-0 sm:rounded-xl sm:px-4 sm:text-[15px] [@media(max-height:500px)]:col-span-1 [@media(max-height:500px)]:mx-0 [@media(max-height:500px)]:min-h-[44px] [@media(max-height:500px)]:min-w-0 [@media(max-height:500px)]:rounded-xl [@media(max-height:500px)]:px-3.5 [@media(max-height:500px)]:text-sm cursor-pointer"
             >
               <HelpCircle className="h-4 w-4 shrink-0 text-amber-300" />
               <span>{t.tutorial}</span>

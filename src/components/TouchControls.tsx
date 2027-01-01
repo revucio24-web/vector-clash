@@ -192,8 +192,8 @@ export function TouchControls({
         paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
       }}
     >
-      {/* Left Thumb Zone: Clean Analog Joystick + Contextual Carry/Throw Pill (ONLY shown when near/holding a prop!) */}
-      <div className="pointer-events-auto relative flex items-end gap-3 [@media(max-height:460px)]:origin-bottom-left [@media(max-height:460px)]:scale-90">
+      {/* Left Thumb Zone: Compact Analog Joystick + High-Contrast Contextual Carry/Throw Pill */}
+      <div className="pointer-events-auto relative flex items-end gap-3">
         <div
           ref={baseRef}
           data-testid="virtual-joystick"
@@ -216,23 +216,23 @@ export function TouchControls({
           }}
           onPointerCancel={resetStick}
           onLostPointerCapture={resetStick}
-          className={`relative flex h-[116px] w-[116px] touch-none select-none items-center justify-center rounded-full border-2 shadow-[inset_0_2px_8px_rgba(255,255,255,0.2),0_6px_20px_rgba(0,0,0,0.45)] transition-colors sm:h-[136px] sm:w-[136px] ${
+          className={`relative flex h-[112px] w-[112px] touch-none select-none items-center justify-center rounded-full border-2 shadow-[inset_0_2px_8px_rgba(255,255,255,0.2),0_6px_20px_rgba(0,0,0,0.48)] transition-colors sm:h-[132px] sm:w-[132px] [@media(max-height:460px)]:h-[104px] [@media(max-height:460px)]:w-[104px] ${
             stickActive
-              ? 'border-white/80 bg-slate-950/65'
-              : 'border-white/45 bg-slate-950/48'
+              ? 'border-white/85 bg-slate-950/72'
+              : 'border-white/50 bg-slate-950/55'
           }`}
         >
-          <div className="pointer-events-none absolute inset-3.5 rounded-full border border-white/20 sm:inset-4" />
-          <span className="pointer-events-none absolute top-1.5 text-[10px] font-bold text-white/65 sm:top-2">▲</span>
-          <span className="pointer-events-none absolute bottom-1.5 text-[10px] font-bold text-white/65 sm:bottom-2">▼</span>
-          <span className="pointer-events-none absolute left-1.5 text-[10px] font-bold text-white/65 sm:left-2">◀</span>
-          <span className="pointer-events-none absolute right-1.5 text-[10px] font-bold text-white/65 sm:right-2">▶</span>
+          <div className="pointer-events-none absolute inset-3.5 rounded-full border border-white/25 sm:inset-4" />
+          <span className="pointer-events-none absolute top-1.5 text-xs font-bold text-white/75 sm:top-2">▲</span>
+          <span className="pointer-events-none absolute bottom-1.5 text-xs font-bold text-white/75 sm:bottom-2">▼</span>
+          <span className="pointer-events-none absolute left-1.5 text-xs font-bold text-white/75 sm:left-2">◀</span>
+          <span className="pointer-events-none absolute right-1.5 text-xs font-bold text-white/75 sm:right-2">▶</span>
 
           <div
-            className={`pointer-events-none h-12 w-12 rounded-full border-2 shadow-[inset_0_1px_4px_rgba(255,255,255,0.5),0_3px_10px_rgba(0,0,0,0.42)] transition-transform duration-75 sm:h-13 sm:w-13 ${
+            className={`pointer-events-none h-11 w-11 rounded-full border-2 shadow-[inset_0_1px_4px_rgba(255,255,255,0.5),0_3px_10px_rgba(0,0,0,0.45)] transition-transform duration-75 sm:h-13 sm:w-13 ${
               stickActive
-                ? 'border-white bg-white/55'
-                : 'border-white/70 bg-white/32'
+                ? 'border-white bg-white/60'
+                : 'border-white/75 bg-white/36'
             }`}
             style={{
               transform: `translate3d(${knob.x}px, ${knob.y}px, 0)`,
@@ -240,16 +240,16 @@ export function TouchControls({
           />
         </div>
 
-        {/* Contextual Carry/Throw Button — appears cleanly ONLY when standing next to or holding an item! */}
+        {/* Contextual Carry/Throw Button — crisp readable 14px pill shown ONLY when near or holding an item */}
         {showPropButton && (
           <button
             type="button"
             data-testid="touch-grab"
             {...pressProps('grab')}
-            className={`touch-none select-none absolute left-1 bottom-[126px] flex min-h-[48px] items-center gap-2 rounded-full border-2 px-4 py-2 font-display text-xs font-extrabold uppercase tracking-wide shadow-xl transition-transform duration-75 active:scale-90 sm:static sm:min-h-[54px] sm:px-5 sm:text-sm ${
+            className={`touch-none select-none absolute left-0 bottom-[122px] flex min-h-[50px] items-center gap-2 rounded-full border-2 px-4 py-2 font-display text-sm font-black uppercase tracking-wide shadow-xl transition-transform duration-75 active:scale-90 sm:static sm:min-h-[54px] sm:px-5 [@media(max-height:460px)]:bottom-[112px] ${
               holdingProp
-                ? 'border-amber-300 bg-amber-500/80 text-slate-950 shadow-[0_0_22px_rgba(251,191,36,0.65)]'
-                : 'border-cyan-300 bg-cyan-500/75 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.55)]'
+                ? 'border-amber-200 bg-amber-400 text-slate-950 shadow-[0_0_22px_rgba(251,191,36,0.72)]'
+                : 'border-cyan-200 bg-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.65)]'
             }`}
           >
             {holdingProp ? <Send className="h-4 w-4 shrink-0" /> : <Hand className="h-4 w-4 shrink-0" />}
@@ -258,9 +258,9 @@ export function TouchControls({
         )}
       </div>
 
-      {/* Right Thumb Zone: Minimalist Pro-Fighter Cluster (Attack, Kick, Jump, Smart Power Orb, Block + 1 Smart Dodge) */}
-      <div className="pointer-events-auto relative h-[196px] w-[214px] sm:h-[228px] sm:w-[266px] [@media(max-height:460px)]:origin-bottom-right [@media(max-height:460px)]:scale-[0.86]">
-        {/* Smart Single Dodge Button (Dash normally, Slide when holding Joystick Down!) */}
+      {/* Right Thumb Zone: Hierarchical Pro-Fighter Layout (Big Primary Attack, Medium Core Moves, Compact-Readable Utilities — NO blurry shrink scaling!) */}
+      <div className="pointer-events-auto relative h-[182px] w-[228px] sm:h-[222px] sm:w-[274px] [@media(max-height:460px)]:h-[168px] [@media(max-height:460px)]:w-[224px]">
+        {/* Compact Utility: Smart Dodge (Dash / Slide when Joystick Down) */}
         {showDodgeButton && (
           <button
             type="button"
@@ -269,35 +269,35 @@ export function TouchControls({
               e.preventDefault();
               onPress(dodgeIsSlide ? 'slide' : 'dash');
             }}
-            className={`${roundBtn} absolute right-[150px] bottom-[80px] h-[54px] w-[54px] sm:right-[186px] sm:bottom-[94px] sm:h-[62px] sm:w-[62px] ${smokyGlass}`}
+            className={`${roundBtn} absolute right-[168px] bottom-[72px] h-[56px] w-[56px] sm:right-[202px] sm:bottom-[90px] sm:h-[64px] sm:w-[64px] ${smokyGlass}`}
           >
             {dodgeIsSlide ? (
               <Footprints className="h-4 w-4 sm:h-5 sm:w-5" />
             ) : (
               <Zap className="h-4 w-4 sm:h-5 sm:w-5" />
             )}
-            <span className={`mt-0.5 text-[10px] leading-none sm:text-[11px] ${labelShadow}`}>
+            <span className={`mt-0.5 text-[11px] font-extrabold leading-none sm:text-xs ${labelShadow}`}>
               {dodgeIsSlide ? t.slide : t.dash}
             </span>
           </button>
         )}
 
-        {/* Block / Shield (hold for shield or tap on impact for Parry) */}
+        {/* Compact Utility: Block / Shield */}
         <button
           type="button"
           data-testid="touch-block"
           {...blockHoldProps}
-          className={`${roundBtn} absolute right-[158px] bottom-[10px] h-[54px] w-[54px] sm:right-[198px] sm:bottom-[14px] sm:h-[64px] sm:w-[64px] ${
+          className={`${roundBtn} absolute right-[168px] bottom-[4px] h-[58px] w-[58px] sm:right-[204px] sm:bottom-[8px] sm:h-[66px] sm:w-[66px] ${
             blockPressed
-              ? 'border-2 border-cyan-200 bg-cyan-500/55 text-cyan-50 shadow-[0_0_20px_rgba(56,189,248,0.65)] scale-95'
+              ? 'border-2 border-cyan-200 bg-cyan-500/65 text-cyan-50 shadow-[0_0_20px_rgba(56,189,248,0.7)] scale-95'
               : smokyGlass
           }`}
         >
           <Shield className="h-4 w-4 sm:h-5 sm:w-5" />
-          <span className={`mt-0.5 text-[10px] leading-none sm:text-[11px] ${labelShadow}`}>{t.block}</span>
+          <span className={`mt-0.5 text-[11px] font-extrabold leading-none sm:text-xs ${labelShadow}`}>{t.block}</span>
         </button>
 
-        {/* Smart Unified Power Orb: Fires Special at 25-49% Meter, morphs into radiant Super Finisher at 50%+! */}
+        {/* Medium-Large Power Orb: Special (25%+) / Super Finisher (50%+) */}
         <button
           type="button"
           data-testid="touch-special"
@@ -307,12 +307,12 @@ export function TouchControls({
             if (finisherReady) onPress('finisher');
             else if (specialReady) onPress('special');
           }}
-          className={`${roundBtn} overflow-hidden absolute right-[78px] bottom-[80px] h-[64px] w-[64px] sm:right-[96px] sm:bottom-[96px] sm:h-[74px] sm:w-[74px] border-2 ${
+          className={`${roundBtn} overflow-hidden absolute right-[86px] bottom-[88px] h-[68px] w-[68px] sm:right-[104px] sm:bottom-[104px] sm:h-[78px] sm:w-[78px] border-2 ${
             finisherReady
-              ? 'border-amber-200 bg-amber-500/58 text-amber-50 shadow-[inset_0_1.5px_6px_rgba(255,251,235,0.5),0_0_24px_rgba(251,191,36,0.65)] animate-pulse'
+              ? 'border-amber-200 bg-amber-500/70 text-amber-50 shadow-[inset_0_1.5px_6px_rgba(255,251,235,0.5),0_0_24px_rgba(251,191,36,0.72)] animate-pulse'
               : specialReady
-                ? 'border-cyan-300 bg-cyan-500/38 text-cyan-50 shadow-[inset_0_1.5px_6px_rgba(165,243,252,0.35),0_4px_18px_rgba(34,211,238,0.38)]'
-                : 'border-white/25 bg-slate-950/48 text-slate-300/60 cursor-not-allowed'
+                ? 'border-cyan-200 bg-cyan-500/50 text-cyan-50 shadow-[inset_0_1.5px_6px_rgba(165,243,252,0.4),0_4px_18px_rgba(34,211,238,0.45)]'
+                : 'border-white/30 bg-slate-950/60 text-slate-300/75 cursor-not-allowed'
           }`}
         >
           {specialCooling && !finisherReady && (
@@ -324,45 +324,45 @@ export function TouchControls({
           {finisherReady ? (
             <Crown className="relative z-10 h-5 w-5 sm:h-6 sm:w-6" />
           ) : (
-            <Sparkles className="relative z-10 h-4 w-4 sm:h-5 sm:w-5" />
+            <Sparkles className="relative z-10 h-5 w-5 sm:h-5 sm:w-5" />
           )}
-          <span className={`relative z-10 mt-0.5 text-[10.5px] leading-none sm:text-[11px] ${labelShadow}`}>
+          <span className={`relative z-10 mt-0.5 text-[11px] font-extrabold leading-none sm:text-xs ${labelShadow}`}>
             {finisherReady ? t.finisher : specialCooling ? `${(specialCd / 60).toFixed(1)}s` : t.special}
           </span>
         </button>
 
-        {/* Jump */}
+        {/* Medium Core Action: Jump */}
         <button
           type="button"
           data-testid="touch-jump"
           {...jumpHoldProps}
-          className={`${roundBtn} absolute right-[4px] bottom-[96px] h-[62px] w-[62px] sm:right-[6px] sm:bottom-[114px] sm:h-[70px] sm:w-[70px] ${smokyGlass}`}
+          className={`${roundBtn} absolute right-[4px] bottom-[98px] h-[66px] w-[66px] sm:right-[6px] sm:bottom-[116px] sm:h-[74px] sm:w-[74px] ${smokyGlass}`}
         >
           <ArrowUp className="h-5 w-5 sm:h-6 sm:w-6" />
-          <span className={`mt-0.5 text-[10.5px] leading-none sm:text-[11px] ${labelShadow}`}>{t.jump}</span>
+          <span className={`mt-0.5 text-xs font-extrabold leading-none sm:text-[13px] ${labelShadow}`}>{t.jump}</span>
         </button>
 
-        {/* Heavy / Kick */}
+        {/* Medium Core Action: Heavy / Kick */}
         <button
           type="button"
           data-testid="touch-heavy"
           {...pressProps('heavy')}
-          className={`${roundBtn} absolute right-[90px] bottom-[6px] h-[62px] w-[62px] sm:right-[112px] sm:bottom-[10px] sm:h-[70px] sm:w-[70px] ${smokyGlass}`}
+          className={`${roundBtn} absolute right-[94px] bottom-[4px] h-[68px] w-[68px] sm:right-[114px] sm:bottom-[8px] sm:h-[76px] sm:w-[76px] ${smokyGlass}`}
         >
           <Flame className="h-5 w-5 sm:h-6 sm:w-6" />
-          <span className={`mt-0.5 text-[10.5px] leading-none sm:text-[11px] ${labelShadow}`}>{t.kick}</span>
+          <span className={`mt-0.5 text-xs font-extrabold leading-none sm:text-[13px] ${labelShadow}`}>{t.kick}</span>
         </button>
 
-        {/* Primary Attack: Big bottom-right thumb anchor */}
+        {/* Hero Primary Anchor: Big Bottom-Right Attack Button */}
         <button
           type="button"
           data-testid="touch-attack"
           {...pressProps('light')}
-          className={`${roundBtn} absolute right-0 bottom-0 h-[84px] w-[84px] sm:h-[98px] sm:w-[98px] border-[2.5px] border-amber-200/90 bg-slate-950/70 text-white shadow-[inset_0_2px_7px_rgba(255,255,255,0.3),0_8px_24px_rgba(0,0,0,0.55)] active:bg-amber-400/35 active:border-amber-200`}
+          className={`${roundBtn} absolute right-0 bottom-0 h-[86px] w-[86px] sm:h-[98px] sm:w-[98px] border-[2.5px] border-amber-200 bg-slate-950/78 text-white shadow-[inset_0_2px_7px_rgba(255,255,255,0.32),0_8px_24px_rgba(0,0,0,0.6)] active:bg-amber-400/40 active:border-amber-200`}
         >
-          <div className="pointer-events-none absolute inset-1.5 rounded-full border border-white/25" />
-          <Swords className="h-6 w-6 sm:h-8 sm:w-8 drop-shadow" />
-          <span className={`mt-0.5 text-[11px] font-extrabold leading-none tracking-wide sm:text-xs ${labelShadow}`}>
+          <div className="pointer-events-none absolute inset-1.5 rounded-full border border-white/30" />
+          <Swords className="h-7 w-7 sm:h-8 sm:w-8 drop-shadow" />
+          <span className={`mt-0.5 text-xs font-black leading-none tracking-wide sm:text-sm ${labelShadow}`}>
             {t.punch}
           </span>
         </button>

@@ -119,8 +119,8 @@ export function GameHud({
         </>
       )}
 
-      {/* Top Bold Street-Fighter Gauge Bar — extra-clear life bars & round indicators on mobile */}
-      <div dir="ltr" className="relative z-20 mx-auto flex w-full max-w-5xl items-start gap-2 md:gap-4">
+      {/* Top Bold Street-Fighter Gauge Bar — slim center on phones so life bars & names stay wide and readable */}
+      <div dir="ltr" className="relative z-20 mx-auto flex w-full max-w-5xl items-start gap-1.5 sm:gap-3 md:gap-4">
         {/* P1 */}
         <div className="min-w-0 flex-1">
           <div className={`mb-1 flex items-center justify-between gap-1.5 text-sm font-display font-extrabold sm:text-base ${nameCls}`}>
@@ -235,11 +235,11 @@ export function GameHud({
                 })}
               </div>
               {snap.p1SpecialCd > 0 ? (
-                <span className="mt-0.5 rounded bg-slate-950/80 px-1.5 font-mono text-[11px] font-bold text-slate-300">CD {Math.ceil(snap.p1SpecialCd / 6)}</span>
+                <span className="mt-0.5 rounded bg-slate-950/85 px-1.5 font-mono text-xs font-bold text-slate-200">CD {Math.ceil(snap.p1SpecialCd / 6)}</span>
               ) : snap.p1Meter >= 50 ? (
-                <span className="mt-0.5 rounded bg-slate-950/80 px-1.5 font-mono text-[11px] font-extrabold text-amber-300 animate-pulse tracking-wide">FINISHER READY</span>
+                <span className="mt-0.5 rounded bg-slate-950/85 px-1.5 font-mono text-xs font-extrabold text-amber-300 animate-pulse tracking-wide">FINISHER READY</span>
               ) : snap.p1Meter >= 25 ? (
-                <span className="mt-0.5 rounded bg-slate-950/80 px-1.5 font-mono text-[11px] font-bold text-cyan-300 tracking-wide">SPECIAL READY</span>
+                <span className="mt-0.5 rounded bg-slate-950/85 px-1.5 font-mono text-xs font-bold text-cyan-300 tracking-wide">SPECIAL READY</span>
               ) : null}
             </div>
           </div>
@@ -262,20 +262,20 @@ export function GameHud({
           )}
         </div>
 
-        {/* Center Timer + Bold Round Counter + Touch-Friendly Icons */}
-        <div className="flex shrink-0 flex-col items-center rounded-xl border border-white/20 bg-[#0b1322]/92 px-3 py-2 text-center shadow-xl sm:px-4 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
-          <div className="font-mono text-xs font-extrabold uppercase tracking-wider text-amber-300 sm:text-sm [@media(max-height:460px)]:text-[11px]">
+        {/* Center Timer + Bold Round Counter + Slim Mobile Action Bar (VFX/Music also inside Pause menu on small screens) */}
+        <div className="flex shrink-0 flex-col items-center rounded-xl border border-white/20 bg-[#0b1322]/94 px-2 py-1.5 text-center shadow-xl sm:px-4 sm:py-2 [@media(max-height:460px)]:px-2 [@media(max-height:460px)]:py-1">
+          <div className="font-mono text-xs font-extrabold uppercase tracking-wider text-amber-300 sm:text-sm">
             {snap.mode === 'speedrun' ? (
               <span className="text-amber-300 font-extrabold animate-pulse">
                 ⚡ SPEEDRUN
               </span>
             ) : snap.mode === 'versus' ? (
-              `1v1 · ${t.round} ${Math.min(3, snap.roundNumber)}/3`
+              `1v1 · ${Math.min(3, snap.roundNumber)}/3`
             ) : (
               `${t.round} ${Math.min(3, snap.roundNumber)}/3`
             )}
           </div>
-          <div className="font-display text-3xl font-black leading-tight text-white tabular-nums sm:text-4xl [@media(max-height:460px)]:text-2xl">
+          <div className="font-display text-2xl font-black leading-tight text-white tabular-nums sm:text-4xl [@media(max-height:460px)]:text-2xl">
             {snap.mode === 'training'
               ? '∞'
               : snap.mode === 'speedrun'
@@ -284,11 +284,11 @@ export function GameHud({
           </div>
           {snap.mode === 'speedrun' ? (
             <div className="mt-0.5 flex flex-col items-center gap-0.5">
-              <div className="rounded bg-amber-400/25 px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-amber-200 border border-amber-400/45">
+              <div className="rounded bg-amber-400/25 px-1.5 py-0.5 font-mono text-xs font-extrabold text-amber-200 border border-amber-400/45">
                 {snap.speedrunKOCount ?? 0} KOs · {snap.speedrunStreak ?? 0}×
               </div>
               <div
-                className={`font-mono text-[10px] font-bold ${
+                className={`font-mono text-[11px] font-bold ${
                   (snap.speedrunKOCount ?? 0) > speedrunBest
                     ? 'text-emerald-300'
                     : 'text-amber-300/90'
@@ -300,16 +300,16 @@ export function GameHud({
               </div>
             </div>
           ) : (
-            <div className="mt-0.5 max-w-[110px] truncate font-mono text-[11px] font-semibold text-slate-200 sm:max-w-[140px]">
+            <div className="mt-0.5 hidden max-w-[140px] truncate font-mono text-xs font-semibold text-slate-200 sm:block">
               {getMapName(t, snap.theme)}
             </div>
           )}
           {snap.variant !== 'classic' && (
-            <div className="mt-0.5 rounded bg-amber-400/25 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-amber-200 border border-amber-400/45">
+            <div className="mt-0.5 rounded bg-amber-400/25 px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase text-amber-200 border border-amber-400/45">
               {getVariantLabel(language, snap.variant)}
             </div>
           )}
-          <div className="pointer-events-auto mt-1.5 flex items-center gap-1.5">
+          <div className="pointer-events-auto mt-1 flex items-center gap-1 sm:mt-1.5 sm:gap-1.5">
             {snap.p1CanSeeHitboxes && (
               <button
                 type="button"
@@ -332,7 +332,7 @@ export function GameHud({
                 type="button"
                 onClick={onToggleTouch}
                 title={t.touchControls}
-                className={`rounded-lg border p-2 transition cursor-pointer ${
+                className={`hidden rounded-lg border p-2 transition sm:inline-flex cursor-pointer ${
                   touchEnabled
                     ? 'border-cyan-400 bg-cyan-500/30 text-cyan-200'
                     : 'border-white/25 bg-slate-900 text-slate-200 hover:text-white'
@@ -348,7 +348,7 @@ export function GameHud({
                 onClick={onCycleVfx}
                 title={`Effekte: ${vfxLevel === 'high' ? 'Kino' : vfxLevel === 'medium' ? 'Mittel' : 'Kompakt'}`}
                 aria-label="Effekte skalieren"
-                className={`rounded-lg border p-2 transition cursor-pointer ${
+                className={`hidden rounded-lg border p-2 transition sm:inline-flex cursor-pointer ${
                   vfxLevel === 'high'
                     ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
                     : vfxLevel === 'medium'
@@ -366,7 +366,7 @@ export function GameHud({
                 onClick={onToggleMusic}
                 title={musicMuted ? 'Musik einschalten' : 'Musik ausschalten'}
                 aria-label="Musik umschalten"
-                className={`rounded-lg border p-2 transition cursor-pointer ${
+                className={`hidden rounded-lg border p-2 transition sm:inline-flex cursor-pointer ${
                   !musicMuted
                     ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
                     : 'border-white/25 bg-slate-900 text-slate-400 hover:text-white'
@@ -387,7 +387,7 @@ export function GameHud({
               type="button"
               onClick={onPause}
               aria-label={t.paused}
-              className="rounded-lg border border-white/25 bg-slate-900 p-2 text-slate-100 hover:border-amber-400 cursor-pointer"
+              className="rounded-lg border border-amber-400/50 bg-slate-900 p-2 text-amber-200 hover:border-amber-400 cursor-pointer"
             >
               <Pause className="h-4 w-4" />
             </button>
@@ -513,9 +513,9 @@ export function GameHud({
                 })}
               </div>
               {snap.p2Meter >= 50 ? (
-                <span className="mt-0.5 rounded bg-slate-950/80 px-1.5 font-mono text-[11px] font-extrabold text-amber-300 animate-pulse tracking-wide">FINISHER READY</span>
+                <span className="mt-0.5 rounded bg-slate-950/85 px-1.5 font-mono text-xs font-extrabold text-amber-300 animate-pulse tracking-wide">FINISHER READY</span>
               ) : snap.p2Meter >= 25 ? (
-                <span className="mt-0.5 rounded bg-slate-950/80 px-1.5 font-mono text-[11px] font-bold text-cyan-300 tracking-wide">SPECIAL READY</span>
+                <span className="mt-0.5 rounded bg-slate-950/85 px-1.5 font-mono text-xs font-bold text-cyan-300 tracking-wide">SPECIAL READY</span>
               ) : null}
             </div>
             <div className="flex gap-1.5" aria-label="P2 Rounds Won">

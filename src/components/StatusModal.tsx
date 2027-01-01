@@ -124,10 +124,10 @@ export function StatusModal({
           <div className="mt-4 rounded-lg border border-slate-800 bg-slate-900/75 p-3">
             {onChangeVfxLevel && (
               <>
-                <div className="mb-2 text-center font-mono text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                <div className="mb-2 text-center font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
                   Effekte &amp; Grafik
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-2">
                   {([
                     ['high', 'Kino'],
                     ['medium', 'Mittel'],
@@ -137,10 +137,10 @@ export function StatusModal({
                       key={lvl}
                       type="button"
                       onClick={() => onChangeVfxLevel(lvl)}
-                      className={`min-h-[38px] rounded-lg border py-1.5 font-mono text-xs font-bold uppercase transition cursor-pointer ${
+                      className={`min-h-[42px] rounded-lg border py-2 font-mono text-xs font-extrabold uppercase transition sm:text-sm cursor-pointer ${
                         vfxLevel === lvl
                           ? 'border-amber-400 bg-amber-400 text-slate-950'
-                          : 'border-slate-700 bg-slate-950/70 text-slate-200 hover:border-slate-500'
+                          : 'border-slate-700 bg-slate-950/70 text-slate-100 hover:border-slate-500'
                       }`}
                     >
                       {label}
@@ -153,13 +153,13 @@ export function StatusModal({
               <button
                 type="button"
                 onClick={onToggleMusic}
-                className={`mt-2.5 flex min-h-[38px] w-full items-center justify-center gap-2 rounded-lg border py-1.5 font-mono text-xs font-bold uppercase transition cursor-pointer ${
+                className={`mt-2.5 flex min-h-[42px] w-full items-center justify-center gap-2 rounded-lg border py-2 font-mono text-xs font-bold uppercase transition sm:text-sm cursor-pointer ${
                   !musicMuted
                     ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200'
-                    : 'border-slate-700 bg-slate-950/70 text-slate-400 hover:text-slate-200'
+                    : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:text-white'
                 }`}
               >
-                <Music className="h-3.5 w-3.5" />
+                <Music className="h-4 w-4" />
                 <span>Kampfmusik &amp; Atmosphäre: {musicMuted ? 'AUS' : 'AN'}</span>
               </button>
             )}
@@ -258,14 +258,14 @@ export function StatusModal({
           </div>
         )}
 
-        <div className="mt-5 flex flex-col gap-2">
+        <div className="mt-5 flex flex-col gap-2.5">
           {isPause ? (
             <button
               type="button"
               onClick={onResume}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 py-2.5 font-display text-sm font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-300 cursor-pointer"
+              className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 font-display text-base font-black uppercase tracking-wider text-slate-950 hover:bg-amber-300 cursor-pointer"
             >
-              <Play className="h-4 w-4 fill-slate-950" />
+              <Play className="h-5 w-5 fill-slate-950" />
               {t.resume}
             </button>
           ) : won && (snap.mode === 'campaign' || snap.mode === 'endless') && hasNextCampaignStage ? (
@@ -273,19 +273,19 @@ export function StatusModal({
               type="button"
               data-start="true"
               onClick={onNextStage}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 py-2.5 font-display text-sm font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-300 cursor-pointer"
+              className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 font-display text-base font-black uppercase tracking-wider text-slate-950 hover:bg-amber-300 cursor-pointer"
             >
               {t.nextStage}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-5 w-5" />
             </button>
           ) : (
             <button
               type="button"
               data-start="true"
               onClick={onRestart}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-400 py-2.5 font-display text-sm font-extrabold uppercase tracking-wider text-slate-950 hover:bg-amber-300 cursor-pointer"
+              className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-amber-400 py-3 font-display text-base font-black uppercase tracking-wider text-slate-950 hover:bg-amber-300 cursor-pointer"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-5 w-5" />
               {t.rematch}
             </button>
           )}
@@ -294,7 +294,7 @@ export function StatusModal({
             <button
               type="button"
               onClick={onOpenShop}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-amber-400/50 bg-slate-900 py-2.5 text-sm font-bold text-amber-200 hover:border-amber-300 cursor-pointer"
+              className="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-amber-400/55 bg-slate-900 py-2.5 text-sm font-bold text-amber-200 hover:border-amber-300 cursor-pointer"
             >
               <ShoppingBag className="h-4 w-4 text-amber-300" />
               Shop
@@ -302,7 +302,7 @@ export function StatusModal({
             <button
               type="button"
               onClick={onTitle}
-              className="min-h-[44px] rounded-lg border border-slate-700 bg-slate-900 py-2.5 text-sm font-semibold text-slate-100 hover:border-slate-500 cursor-pointer"
+              className="min-h-[46px] rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-sm font-bold text-slate-100 hover:border-slate-500 cursor-pointer"
             >
               {t.menu}
             </button>
