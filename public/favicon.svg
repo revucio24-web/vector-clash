@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#14223d" />
+      <stop offset="100%" stop-color="#080d18" />
+    </radialGradient>
+    <linearGradient id="orangeSlash" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff3c4" />
+      <stop offset="45%" stop-color="#ff9f2e" />
+      <stop offset="100%" stop-color="#f24e00" />
+    </linearGradient>
+    <linearGradient id="cyanSlash" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe" />
+      <stop offset="45%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#00e5ff" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="#1e293b" stroke-width="6" />
+  <!-- Dynamic crossed energy arcs -->
+  <path d="M88 370 Q210 150 426 116 Q292 222 146 404 Z" fill="url(#orangeSlash)" />
+  <path d="M424 374 Q298 184 98 134 Q226 236 370 408 Z" fill="url(#cyanSlash)" opacity="0.92" />
+  <!-- Center impact flash -->
+  <polygon points="256,164 274,234 344,252 274,270 256,340 238,270 168,252 238,234" fill="#ffffff" />
+  <!-- Iconic stickman fighter silhouette -->
+  <circle cx="256" cy="148" r="34" fill="#ff9f2e" stroke="#080d18" stroke-width="10" />
+  <path d="M256 184 L256 290 M256 218 L188 186 M256 218 L328 194 M256 290 L204 378 M256 290 L314 372" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+</svg>
