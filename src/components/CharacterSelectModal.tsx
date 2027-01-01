@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Coins, Dices, Eye, MapPin, Shield, ShoppingBag, Shuffle, Sparkles, Swords, X } from 'lucide-react';
+import { Coins, Dices, Eye, MapPin, Shield, ShoppingBag, Shuffle, Sparkles, Swords, Users, X } from 'lucide-react';
 import {
   getAbilityLabel,
   getFightStyleLabel,
@@ -156,10 +156,13 @@ interface CharacterSelectModalProps {
   isRtl?: boolean;
   progress: PlayerProgress;
   selectedArchetype: FighterArchetype;
+  selectedP2Archetype?: FighterArchetype;
+  isVersus?: boolean;
   selectedMap: 'random' | ArenaTheme;
   pendingOpponent: StageConfig;
   onClose: () => void;
   onSelectFighter: (arch: FighterArchetype) => void;
+  onSelectP2Fighter?: (arch: FighterArchetype) => void;
   onSelectMap: (theme: 'random' | ArenaTheme) => void;
   onOpenShop: () => void;
   onRerollOpponent: () => void;
@@ -173,24 +176,31 @@ export function CharacterSelectModal({
   isRtl = false,
   progress,
   selectedArchetype,
+  selectedP2Archetype = 'stormblade',
+  isVersus = false,
   selectedMap,
   pendingOpponent,
   onClose,
   onSelectFighter,
+  onSelectP2Fighter,
   onSelectMap,
   onOpenShop,
   onRerollOpponent,
   onFight,
 }: CharacterSelectModalProps) {
   const [poseMode, setPoseMode] = useState<PreviewPoseMode>('idle');
+  const [pickingSlot, setPickingSlot] = useState<0 | 1>(0);
 
   if (!open) return null;
 
+  const activeSlot: 0 | 1 = isVersus ? pickingSlot : 0;
+  const previewArch = activeSlot === 1 ? selectedP2Archetype : selectedArchetype;
   const loadout = getPlayerLoadout(progress);
-  const activeFighter = getFighterMeta(selectedArchetype);
-  const activeProfile = computeFighterRadarProfile(selectedArchetype);
+  const activeFighter = getFighterMeta(previewArch);
+  const p1Fighter = getFighterMeta(selectedArchetype);
+  const activeProfile = computeFighterRadarProfile(previewArch);
   const activeShield = getShieldDef(loadout.shield);
-  const enemy = getFighterMeta(pendingOpponent.enemyArchetype);
+  const enemy = getFighterMeta(isVersus ? selectedP2Archetype : pendingOpponent.enemyArchetype);
 
   const activeAccentHex = hexCss(activeFighter.accentColor);
   const activeColorHex = hexCss(activeFighter.color);
@@ -210,15 +220,22 @@ export function CharacterSelectModal({
         <div className="flex items-center justify-between border-b border-slate-800 px-3.5 py-3 sm:px-4">
           <div className="flex items-center gap-2.5 sm:gap-3">
             <h2 className="font-display text-lg font-bold tracking-wide text-white sm:text-xl">
-              {t.selectFighter}
+              {isVersus ? '1v1 Lokal · Kämpfer wählen' : t.selectFighter}
             </h2>
             <span className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-cyan-300">
               {FIGHTER_ROSTER.length} / {FIGHTER_ROSTER.length}
             </span>
-            <span className="flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-950/35 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
-              <Coins className="h-3.5 w-3.5" />
-              {progress.shards}
-            </span>
+            {isVersus ? (
+              <span className="flex items-center gap-1 rounded-md border border-emerald-400/45 bg-emerald-950/45 px-2 py-0.5 font-mono text-xs font-bold text-emerald-300">
+                <Users className="h-3.5 w-3.5" />
+                FAIR 1v1
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-950/35 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
+                <Coins className="h-3.5 w-3.5" />
+                {progress.shards}
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -233,9 +250,41 @@ export function CharacterSelectModal({
         {/* 2-Column Body: Scrollable stack on mobile | Side-by-side on desktop */}
         <div className="flex flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
           <div className="px-3.5 py-3 sm:px-4 md:flex-1 md:overflow-y-auto">
+            {isVersus && (
+              <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl border border-slate-800 bg-[#080f1d] p-2">
+                <button
+                  type="button"
+                  data-testid="versus-slot-p1"
+                  onClick={() => setPickingSlot(0)}
+                  className={`flex min-h-[42px] items-center justify-between rounded-lg border px-3 py-2 font-mono text-xs font-bold transition cursor-pointer ${
+                    activeSlot === 0
+                      ? 'border-amber-400 bg-amber-400/20 text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+                      : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'
+                  }`}
+                >
+                  <span>SPIELER 1 (WASD / Pad 1)</span>
+                  <span className="truncate font-display text-sm text-white">{p1Fighter.name}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="versus-slot-p2"
+                  onClick={() => setPickingSlot(1)}
+                  className={`flex min-h-[42px] items-center justify-between rounded-lg border px-3 py-2 font-mono text-xs font-bold transition cursor-pointer ${
+                    activeSlot === 1
+                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.28)]'
+                      : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'
+                  }`}
+                >
+                  <span>SPIELER 2 (Pfeile / Pad 2)</span>
+                  <span className="truncate font-display text-sm text-white">{enemy.name}</span>
+                </button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {FIGHTER_ROSTER.map((f) => {
-                const active = selectedArchetype === f.id;
+                const isP1Pick = selectedArchetype === f.id;
+                const isP2Pick = isVersus && selectedP2Archetype === f.id;
+                const active = activeSlot === 1 ? isP2Pick : isP1Pick;
                 const isHollow = f.rigStyle === 'thin_wire';
                 const hasWeapon = f.weapon !== 'none';
                 const accentHex = hexCss(f.accentColor);
@@ -245,7 +294,10 @@ export function CharacterSelectModal({
                     key={f.id}
                     type="button"
                     data-testid={`fighter-card-${f.id}`}
-                    onClick={() => onSelectFighter(f.id)}
+                    onClick={() => {
+                      if (activeSlot === 1 && onSelectP2Fighter) onSelectP2Fighter(f.id);
+                      else onSelectFighter(f.id);
+                    }}
                     style={active ? { borderColor: accentHex, boxShadow: `0 0 18px ${accentHex}33` } : undefined}
                     className={`relative flex flex-col justify-between gap-1.5 overflow-hidden rounded-xl border px-3 py-2.5 text-left transition cursor-pointer ${
                       active
@@ -269,6 +321,12 @@ export function CharacterSelectModal({
                           }}
                         />
                         <div className="flex items-center gap-1 font-mono text-[11px] font-bold uppercase">
+                          {isVersus && isP1Pick && (
+                            <span className="rounded bg-amber-400 px-1.5 text-slate-950">P1</span>
+                          )}
+                          {isVersus && isP2Pick && (
+                            <span className="rounded bg-cyan-400 px-1.5 text-slate-950">P2</span>
+                          )}
                           {f.canSeeHitboxes && (
                             <span className="rounded bg-lime-950/90 px-1.5 text-lime-300 border border-lime-400/50">
                               BOX
@@ -377,8 +435,8 @@ export function CharacterSelectModal({
                 }}
               >
                 <ShopPreview3D
-                  archetype={selectedArchetype}
-                  loadout={loadout}
+                  archetype={previewArch}
+                  loadout={isVersus ? { shield: 'none', skin: 'classic' } : loadout}
                   poseMode={poseMode}
                   className="h-44 w-full sm:h-48"
                 />
@@ -483,7 +541,7 @@ export function CharacterSelectModal({
                   {t.map}: {selectedMap === 'random' ? t.randomArena : getMapName(t, pendingOpponent.theme)}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 font-display text-sm font-bold text-white sm:text-base">
-                  <span>{activeFighter.name}</span>
+                  <span>{p1Fighter.name}</span>
                   <span className="font-mono text-xs font-bold text-slate-400">VS</span>
                   <span>{enemy.name}</span>
                 </div>
@@ -506,7 +564,7 @@ export function CharacterSelectModal({
             className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-2.5 font-display text-base font-extrabold uppercase tracking-wider text-slate-950 shadow-lg hover:bg-amber-300 sm:w-auto cursor-pointer"
           >
             <Swords className="h-5 w-5" />
-            {t.fight}
+            {isVersus ? '1v1 STARTEN' : t.fight}
           </button>
         </div>
       </div>

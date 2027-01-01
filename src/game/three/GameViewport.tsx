@@ -86,6 +86,7 @@ export interface GameViewportHandle {
   ) => void;
   setPhase: (phase: GamePhase) => void;
   setMuted: (muted: boolean) => void;
+  setMusicMuted: (muted: boolean) => void;
   setVfxLevel: (level: VfxLevel) => void;
   setShowHitboxes: (show: boolean) => void;
   respawnProps: () => void;
@@ -106,6 +107,7 @@ interface GameViewportProps {
   initialMode: GameMode;
   initialArchetype: FighterArchetype;
   initialStage: StageConfig;
+  initialMusicMuted?: boolean;
   vfxLevel?: VfxLevel;
 }
 
@@ -157,6 +159,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       initialMode,
       initialArchetype,
       initialStage,
+      initialMusicMuted = false,
       vfxLevel = 'high',
     },
     ref,
@@ -186,6 +189,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       touchPressed: Set<TouchAction>;
       touchAxisX: number;
       touchAxisY: number;
+      padPrevButtons: [boolean[], boolean[]];
       rebuildRigs: (() => void) | null;
       applyThemeFn: ((t: ArenaTheme) => void) | null;
       resetCamera: (() => void) | null;
@@ -208,6 +212,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
       touchPressed: new Set(),
       touchAxisX: 0,
       touchAxisY: 0,
+      padPrevButtons: [[], []],
       rebuildRigs: null,
       applyThemeFn: null,
       resetCamera: null,
@@ -229,6 +234,8 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         st.applyThemeFn?.(stage.theme);
         st.resetCamera?.();
         st.renderNow?.();
+        st.synth.unlock();
+        st.synth.startBattleMusic(stage.theme, false);
         callbacksRef.current.onPhaseChange('playing');
         callbacksRef.current.onSnapshot(buildHudSnapshot(st.sim, 'playing', st.showHitboxes, 0));
       },
@@ -254,6 +261,8 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         st.applyThemeFn?.(nextStage.theme);
         st.resetCamera?.();
         st.renderNow?.();
+        st.synth.unlock();
+        st.synth.startBattleMusic(nextStage.theme, false);
         callbacksRef.current.onPhaseChange('playing');
         callbacksRef.current.onSnapshot(buildHudSnapshot(st.sim, 'playing', st.showHitboxes, 0));
       },
@@ -299,10 +308,17 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
           }
         }
         document.body.dataset.state = phase;
+        if (phase === 'playing') {
+          st.synth.unlock();
+          st.synth.startBattleMusic(st.sim.stage.theme, false);
+        } else {
+          st.synth.stopBattleMusic();
+        }
         callbacksRef.current.onPhaseChange(phase);
         callbacksRef.current.onSnapshot(buildHudSnapshot(st.sim, phase, st.showHitboxes, 0));
       },
       setMuted: (m) => stateRef.current.synth.setMuted(m),
+      setMusicMuted: (m) => stateRef.current.synth.setMusicMuted(m),
       setVfxLevel: (level) => {
         stateRef.current.vfxLevel = level;
       },
@@ -338,6 +354,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
     useEffect(() => {
       const container = mountRef.current;
       if (!container) return;
+      stateRef.current.synth.setMusicMuted(initialMusicMuted);
 
       const isSoftwareGl = (() => {
         const gl = document.createElement('canvas').getContext('webgl2');
@@ -1011,7 +1028,14 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         stateRef.current.touchHeld.clear(); stateRef.current.touchPressed.clear();
         stateRef.current.touchAxisX = 0; stateRef.current.touchAxisY = 0;
       };
-      const onVis = () => { if (document.hidden) clearKeys(); };
+      const onVis = () => {
+        if (document.hidden) {
+          clearKeys();
+          stateRef.current.synth.stopBattleMusic();
+        } else if (stateRef.current.phase === 'playing') {
+          stateRef.current.synth.startBattleMusic(stateRef.current.sim.stage.theme, false);
+        }
+      };
       window.addEventListener('keydown', onKeyDown, { passive: false });
       window.addEventListener('keyup', onKeyUp);
       window.addEventListener('blur', clearKeys);
@@ -1023,6 +1047,51 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         return hit;
       };
 
+      const mergeGamepadIntoInput = (padIndex: 0 | 1, out: InputActions): boolean => {
+        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return false;
+        const pads = navigator.getGamepads();
+        const connected: Gamepad[] = [];
+        for (let i = 0; i < pads.length; i++) {
+          const gp = pads[i];
+          if (gp && gp.connected) connected.push(gp);
+        }
+        const pad = connected[padIndex];
+        const prev = stateRef.current.padPrevButtons[padIndex];
+        if (!pad) {
+          prev.length = 0;
+          return false;
+        }
+        const isDown = (idx: number) => Boolean(pad.buttons[idx]?.pressed || (pad.buttons[idx]?.value ?? 0) > 0.45);
+        const justDown = (idx: number) => isDown(idx) && !prev[idx];
+
+        const ax0 = pad.axes[0] ?? 0;
+        const ay0 = pad.axes[1] ?? 0;
+        if (ax0 < -0.28 || isDown(14)) out.left = true;
+        if (ax0 > 0.28 || isDown(15)) out.right = true;
+        if (ay0 < -0.42 || isDown(12) || isDown(0)) out.up = true;
+        if (ay0 > 0.48 || isDown(13)) out.down = true;
+        if (justDown(0) || justDown(12)) out.jumpPressed = true;
+        if (justDown(2)) out.lightPressed = true;
+        if (justDown(3)) out.heavyPressed = true;
+        if (justDown(1)) out.grabPressed = true;
+        if (isDown(4)) out.blockHeld = true;
+        if (justDown(5)) {
+          if (out.down) out.slidePressed = true;
+          else out.dashPressed = true;
+        }
+        if (justDown(6)) out.specialPressed = true;
+        if (justDown(7)) out.finisherPressed = true;
+        const startPressed = padIndex === 0 && justDown(9);
+
+        for (let i = 0; i < pad.buttons.length; i++) {
+          prev[i] = isDown(i);
+        }
+        if (pad.buttons.some((b) => b.pressed)) {
+          stateRef.current.synth.unlock();
+        }
+        return startPressed;
+      };
+
       const gatherInputs = (): [InputActions, InputActions] => {
         const h = stateRef.current.held;
         const th = stateRef.current.touchHeld;
@@ -1030,7 +1099,48 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         const consumeTouch = (a: TouchAction) => tp.delete(a);
         const ax = stateRef.current.touchAxisX;
         const ay = stateRef.current.touchAxisY;
+        const isVersus = stateRef.current.sim.mode === 'versus';
+
         const p1 = createEmptyInput();
+        if (isVersus) {
+          p1.left = h.has('KeyA') || th.has('left') || ax < -0.22;
+          p1.right = h.has('KeyD') || th.has('right') || ax > 0.22;
+          p1.up = h.has('KeyW') || th.has('jump') || ay < -0.4;
+          p1.down = h.has('KeyS') || ay > 0.52;
+          p1.jumpPressed = consumeEdge(['KeyW']) || consumeTouch('jump');
+          p1.dashPressed = consumeEdge(['Space']) || consumeTouch('dash');
+          p1.slidePressed = consumeEdge(['ShiftLeft']) || consumeTouch('slide');
+          p1.lightPressed = consumeEdge(['KeyF']) || consumeTouch('light');
+          p1.heavyPressed = consumeEdge(['KeyG']) || consumeTouch('heavy');
+          p1.specialPressed = consumeEdge(['KeyR']) || consumeTouch('special');
+          p1.grabPressed = consumeEdge(['KeyE']) || consumeTouch('grab');
+          p1.finisherPressed = consumeEdge(['KeyT']) || consumeTouch('finisher');
+          p1.blockHeld = h.has('KeyQ') || th.has('block');
+          if (mergeGamepadIntoInput(0, p1)) {
+            callbacksRef.current.onTogglePauseKey();
+          }
+
+          const p2 = createEmptyInput();
+          p2.left = h.has('ArrowLeft');
+          p2.right = h.has('ArrowRight');
+          p2.up = h.has('ArrowUp');
+          p2.down = h.has('ArrowDown');
+          p2.jumpPressed = consumeEdge(['ArrowUp']);
+          p2.dashPressed = consumeEdge(['Enter', 'Numpad0']);
+          p2.slidePressed = consumeEdge(['ShiftRight', 'ControlRight']);
+          p2.lightPressed = consumeEdge(['KeyJ', 'Numpad1']);
+          p2.heavyPressed = consumeEdge(['KeyK', 'Numpad2']);
+          p2.specialPressed = consumeEdge(['KeyU', 'Numpad4']);
+          p2.grabPressed = consumeEdge(['KeyO', 'Numpad3']);
+          p2.finisherPressed = consumeEdge(['KeyI', 'Numpad5']);
+          p2.blockHeld = h.has('KeyL') || h.has('Numpad6');
+          mergeGamepadIntoInput(1, p2);
+
+          stateRef.current.justPressed.clear();
+          stateRef.current.touchPressed.clear();
+          return [p1, p2];
+        }
+
         p1.left = h.has('KeyA') || h.has('ArrowLeft') || th.has('left') || ax < -0.22;
         p1.right = h.has('KeyD') || h.has('ArrowRight') || th.has('right') || ax > 0.22;
         p1.up = h.has('KeyW') || h.has('ArrowUp') || th.has('jump') || ay < -0.4;
@@ -1044,6 +1154,9 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         p1.grabPressed = consumeEdge(['KeyE']) || consumeTouch('grab');
         p1.finisherPressed = consumeEdge(['KeyT', 'KeyI']) || consumeTouch('finisher');
         p1.blockHeld = h.has('KeyQ') || h.has('KeyL') || th.has('block');
+        if (mergeGamepadIntoInput(0, p1)) {
+          callbacksRef.current.onTogglePauseKey();
+        }
         stateRef.current.justPressed.clear();
         stateRef.current.touchPressed.clear();
         const p2 = computeAiInput(stateRef.current.sim, stateRef.current.sim.fighters[1], stateRef.current.sim.fighters[0]);
@@ -1084,6 +1197,13 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
         const sim = stateRef.current.sim;
         if (sim.stage.theme !== lastAppliedTheme) {
           applyThemeFn(sim.stage.theme);
+          if (stateRef.current.phase === 'playing') {
+            const intense =
+              Boolean(sim.fighters[0].awakened) ||
+              Boolean(sim.fighters[1].awakened) ||
+              (sim.roundsWon[0] >= sim.stage.roundsToWin - 1 && sim.roundsWon[1] >= sim.stage.roundsToWin - 1);
+            stateRef.current.synth.startBattleMusic(sim.stage.theme, intense);
+          }
         }
         const f0 = sim.fighters[0]; const f1 = sim.fighters[1];
         const halfW = getArenaHalfWidth(sim.stage.theme);
@@ -1473,9 +1593,18 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
           updateVisuals(dt);
           renderFrame();
 
+          const intenseMusic =
+            Boolean(st.sim.fighters[0].awakened) ||
+            Boolean(st.sim.fighters[1].awakened) ||
+            (st.sim.mode !== 'speedrun' &&
+              st.sim.roundsWon[0] >= st.sim.stage.roundsToWin - 1 &&
+              st.sim.roundsWon[1] >= st.sim.stage.roundsToWin - 1);
+          st.synth.setMusicIntensity(intenseMusic);
+
           if (st.sim.matchOver && !st.reportedEnd) {
             st.reportedEnd = true;
             st.phase = 'gameover';
+            st.synth.stopBattleMusic();
             document.body.dataset.state = 'gameover';
             callbacksRef.current.onMatchEnd({
               stage: st.sim.stage,
@@ -1511,6 +1640,7 @@ export const GameViewport = forwardRef<GameViewportHandle, GameViewportProps>(
 
       return () => {
         disposed = true; cancelAnimationFrame(frameId); window.clearTimeout(frameId);
+        stateRef.current.synth.dispose();
         ro.disconnect(); window.removeEventListener('resize', onResize);
         window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp);
         window.removeEventListener('blur', clearKeys); document.removeEventListener('visibilitychange', onVis);

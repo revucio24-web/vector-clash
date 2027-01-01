@@ -1,4 +1,4 @@
-import { Eye, Gamepad2, Pause, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Eye, Gamepad2, Music, Pause, Shield, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { getAbilityLabel, getMapName, getVariantLabel, LanguageCode, Translations } from '../game/i18n';
 import { getShieldDef } from '../game/sim/arsenal';
 import { getFighterMeta } from '../game/sim/roster';
@@ -9,6 +9,7 @@ interface GameHudProps {
   t: Translations;
   language?: LanguageCode;
   muted: boolean;
+  musicMuted?: boolean;
   vfxLevel?: VfxLevel;
   touchEnabled: boolean;
   hideBanner?: boolean;
@@ -18,6 +19,7 @@ interface GameHudProps {
   onToggleHitboxes?: () => void;
   onCycleVfx?: () => void;
   onToggleMute: () => void;
+  onToggleMusic?: () => void;
   onPause: () => void;
 }
 
@@ -30,6 +32,7 @@ export function GameHud({
   t,
   language = 'de',
   muted,
+  musicMuted = false,
   vfxLevel = 'high',
   touchEnabled,
   hideBanner = false,
@@ -39,6 +42,7 @@ export function GameHud({
   onToggleHitboxes,
   onCycleVfx,
   onToggleMute,
+  onToggleMusic,
   onPause,
 }: GameHudProps) {
   const p1 = getFighterMeta(snap.p1Archetype);
@@ -67,7 +71,7 @@ export function GameHud({
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-3 md:p-4"
+      className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-3 md:p-4 [@media(max-height:460px)]:p-1.5"
       style={{
         paddingTop: 'max(0.5rem, env(safe-area-inset-top))',
         paddingLeft: 'max(0.5rem, env(safe-area-inset-left))',
@@ -154,7 +158,7 @@ export function GameHud({
             <span className="font-mono text-sm font-black tabular-nums sm:text-base">{Math.max(0, Math.ceil(snap.p1Hp))}</span>
           </div>
 
-          <div className="relative h-5 overflow-hidden border-2 border-slate-950/85 bg-slate-950/92 -skew-x-12 shadow-md sm:h-6">
+          <div className="relative h-5 overflow-hidden border-2 border-slate-950/85 bg-slate-950/92 -skew-x-12 shadow-md sm:h-6 [@media(max-height:460px)]:h-4">
             <div className="absolute inset-y-0 right-0 bg-amber-200/80 transition-all duration-150" style={{ width: `${p1GhostPct}%` }} />
             <div
               className="absolute inset-y-0 right-0 transition-all duration-75"
@@ -259,17 +263,19 @@ export function GameHud({
         </div>
 
         {/* Center Timer + Bold Round Counter + Touch-Friendly Icons */}
-        <div className="flex shrink-0 flex-col items-center rounded-xl border border-white/20 bg-[#0b1322]/92 px-3 py-2 text-center shadow-xl sm:px-4">
-          <div className="font-mono text-xs font-extrabold uppercase tracking-wider text-amber-300 sm:text-sm">
+        <div className="flex shrink-0 flex-col items-center rounded-xl border border-white/20 bg-[#0b1322]/92 px-3 py-2 text-center shadow-xl sm:px-4 [@media(max-height:460px)]:px-2.5 [@media(max-height:460px)]:py-1">
+          <div className="font-mono text-xs font-extrabold uppercase tracking-wider text-amber-300 sm:text-sm [@media(max-height:460px)]:text-[11px]">
             {snap.mode === 'speedrun' ? (
               <span className="text-amber-300 font-extrabold animate-pulse">
                 ⚡ SPEEDRUN
               </span>
+            ) : snap.mode === 'versus' ? (
+              `1v1 · ${t.round} ${Math.min(3, snap.roundNumber)}/3`
             ) : (
               `${t.round} ${Math.min(3, snap.roundNumber)}/3`
             )}
           </div>
-          <div className="font-display text-3xl font-black leading-tight text-white tabular-nums sm:text-4xl">
+          <div className="font-display text-3xl font-black leading-tight text-white tabular-nums sm:text-4xl [@media(max-height:460px)]:text-2xl">
             {snap.mode === 'training'
               ? '∞'
               : snap.mode === 'speedrun'
@@ -353,6 +359,22 @@ export function GameHud({
                 <Sparkles className="h-4 w-4" />
               </button>
             )}
+            {onToggleMusic && (
+              <button
+                type="button"
+                data-testid="hud-music-toggle"
+                onClick={onToggleMusic}
+                title={musicMuted ? 'Musik einschalten' : 'Musik ausschalten'}
+                aria-label="Musik umschalten"
+                className={`rounded-lg border p-2 transition cursor-pointer ${
+                  !musicMuted
+                    ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200'
+                    : 'border-white/25 bg-slate-900 text-slate-400 hover:text-white'
+                }`}
+              >
+                <Music className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onToggleMute}
@@ -426,7 +448,7 @@ export function GameHud({
             </div>
           </div>
 
-          <div className="relative h-5 overflow-hidden border-2 border-slate-950/85 bg-slate-950/92 skew-x-12 shadow-md sm:h-6">
+          <div className="relative h-5 overflow-hidden border-2 border-slate-950/85 bg-slate-950/92 skew-x-12 shadow-md sm:h-6 [@media(max-height:460px)]:h-4">
             <div className="absolute inset-y-0 left-0 bg-amber-200/80 transition-all duration-150" style={{ width: `${p2GhostPct}%` }} />
             <div
               className="absolute inset-y-0 left-0 transition-all duration-75"
@@ -531,7 +553,7 @@ export function GameHud({
 
       {/* Round Countdown (3-2-1-FIGHT!) / Ring-Out / KO Banner */}
       {!hideBanner && snap.countdownText ? (
-        <div className="pointer-events-none fixed inset-x-0 top-28 z-20 flex flex-col items-center gap-1 md:top-32">
+        <div className="pointer-events-none fixed inset-x-0 top-28 z-20 flex flex-col items-center gap-1 md:top-32 [@media(max-height:460px)]:top-20">
           <div className="rounded-md bg-[#0b1322]/90 px-3.5 py-1 font-mono text-xs font-bold uppercase tracking-[0.2em] text-amber-300 border border-amber-300/40">
             {t.round} {Math.min(3, snap.roundNumber)}/3
           </div>
@@ -546,7 +568,7 @@ export function GameHud({
           </div>
         </div>
       ) : !hideBanner && snap.bannerText ? (
-        <div className="pointer-events-none fixed inset-x-0 top-28 z-20 flex justify-center md:top-32">
+        <div className="pointer-events-none fixed inset-x-0 top-28 z-20 flex justify-center md:top-32 [@media(max-height:460px)]:top-20">
           <div className="rounded-lg border border-amber-300/40 bg-[#0b1322]/92 px-5 py-1.5 font-display text-2xl font-black italic uppercase tracking-[0.14em] text-amber-300 shadow-xl md:text-4xl">
             {snap.bannerText === 'RING OUT!'
               ? t.ringOut
@@ -559,7 +581,7 @@ export function GameHud({
       {callout && !hideBanner && (
         <div
           key={callout.seq}
-          className="pointer-events-none fixed inset-x-0 top-44 z-30 flex justify-center md:top-48"
+          className="pointer-events-none fixed inset-x-0 top-44 z-30 flex justify-center md:top-48 [@media(max-height:460px)]:top-32"
         >
           <div
             className="rounded-lg border border-white/30 bg-[#0b1322]/92 px-4 py-1.5 font-display text-2xl font-black italic uppercase tracking-[0.14em] shadow-2xl md:text-3xl"

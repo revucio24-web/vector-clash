@@ -2324,3 +2324,87 @@ test('hidden long-term mastery silently grants +5% attack power every 100 wins w
   const m250 = computePlayerStatModifiers(p200);
   assert.ok(Math.abs(m250.attackMult - 1.10) < 1e-6, `250 wins must silently grant +10% attackMult (got ${m250.attackMult})`);
 });
+
+test('local 1v1 versus mode runs fair P1 vs P2 human duels and lets P2 win cleanly', () => {
+  const stage = createQuickMatchStage('brawler', 0, 0.2, 'classic', 'wolken_dojo', 'stormblade');
+  const sim = createSimState('versus', 'brawler', 'stormblade', stage, {
+    attackMult: 2.0,
+    defenseMult: 2.0,
+    speedMult: 2.0,
+    meterMult: 2.0,
+    parryBonus: 6,
+    reachMult: 1.5,
+  });
+  assert.equal(sim.mode, 'versus');
+  assert.equal(sim.fighters[0].attackMult, 1.0, 'versus mode must ignore asymmetric shop attack upgrades for fairness');
+  assert.equal(sim.fighters[1].attackMult, 1.0, 'versus mode must keep both fighters on equal footing');
+  assert.equal(sim.fighters[0].maxHp, getFighterMeta('brawler').baseHp, 'versus mode uses clean base fighter HP for P1');
+  assert.equal(sim.fighters[1].maxHp, getFighterMeta('stormblade').baseHp, 'versus mode uses clean base fighter HP for P2');
+  assert.equal(sim.fighters[0].maxShieldHp, 0, 'versus mode starts without asymmetric shop shields');
+  assert.equal(sim.fighters[1].maxShieldHp, 0, 'versus mode keeps P2 shield symmetric');
+  clearBanner(sim);
+
+  // Move both P1 and P2 independently via human inputs
+  const p1Start = sim.fighters[0].x;
+  const p2Start = sim.fighters[1].x;
+  const p1In = createEmptyInput();
+  p1In.right = true;
+  const p2In = createEmptyInput();
+  p2In.left = true;
+  for (let i = 0; i < 12; i++) stepSim(sim, p1In, p2In);
+  assert.ok(sim.fighters[0].x > p1Start + 0.5, 'P1 must move right on human input in versus mode');
+  assert.ok(sim.fighters[1].x < p2Start - 0.5, 'P2 must move left on human input in versus mode');
+
+  // Verify P2 can KO P1 and win the match (winnerId === 1)
+  sim.roundsWon = [0, sim.stage.roundsToWin - 1];
+  sim.fighters[0].x = 0;
+  sim.fighters[0].y = 0;
+  sim.fighters[0].hp = 5;
+  sim.fighters[1].x = 0.85;
+  sim.fighters[1].y = 0;
+  sim.fighters[1].facing = -1;
+  sim.fighters[1].state = 'heavy';
+  sim.fighters[1].stateFrame = getMoveData('stormblade', 'heavy')!.startup;
+  stepSim(sim, createEmptyInput(), createEmptyInput());
+  assert.equal(sim.fighters[0].state, 'ko', 'P2 strike must KO P1');
+  for (let i = 0; i < 260 && !sim.matchOver; i++) {
+    stepSim(sim, createEmptyInput(), createEmptyInput());
+  }
+  assert.equal(sim.matchOver, true, 'versus match must finish once P2 reaches roundsToWin');
+  assert.equal(sim.winnerId, 1, 'P2 must be declared winner when P2 wins decisive round');
+});
+
+test('speedrun mid-match arena swap keeps fighters on solid floor segments and respawns props cleanly', () => {
+  const stage = createQuickMatchStage('brawler', 0, 0.2, 'classic', 'wolken_dojo', 'crimson');
+  const sim = createSimState('speedrun', 'brawler', 'crimson', stage, undefined, undefined, undefined, 120);
+  clearBanner(sim);
+  const oldTheme = sim.stage.theme;
+  // Place P1 over a potential chasm / below deck right before the 60s arena swap triggers
+  sim.fighters[0].x = 0.0;
+  sim.fighters[0].y = -0.8;
+  sim.fighters[0].grounded = false;
+  sim.speedrunMapTimer = 1;
+
+  stepSim(sim, createEmptyInput(), createEmptyInput());
+  assert.notEqual(sim.stage.theme, oldTheme, 'speedrunMapTimer reaching 0 must rotate to a new arena theme');
+  const segs = getArenaFloorSegments(sim.stage.theme);
+  const p1 = sim.fighters[0];
+  const overSolid = segs.some((s) => p1.x >= s.x - s.w * 0.5 && p1.x <= s.x + s.w * 0.5);
+  assert.equal(overSolid, true, `fighter must be safely relocated over a solid floor segment after arena swap (theme=${sim.stage.theme}, x=${p1.x})`);
+  assert.ok(p1.y >= 0, `fighter must never remain below deck after arena swap (y=${p1.y})`);
+  assert.ok(sim.props.length > 0, 'arena swap must freshly respawn valid arena props');
+});
+
+test('procedural cinema battle music and ambience degrade safely in headless environment', async () => {
+  const { SoundSynth } = await import('../audio/synth');
+  const synth = new SoundSynth();
+  assert.doesNotThrow(() => {
+    synth.setMusicMuted(false);
+    synth.startBattleMusic('sturm_zitadelle', false);
+    synth.setMusicIntensity(true);
+    synth.setMusicMuted(true);
+    synth.setMusicMuted(false);
+    synth.stopBattleMusic();
+    synth.dispose();
+  }, 'SoundSynth battle music controls must never throw without Web Audio');
+});

@@ -193,7 +193,7 @@ export function TouchControls({
       }}
     >
       {/* Left Thumb Zone: Clean Analog Joystick + Contextual Carry/Throw Pill (ONLY shown when near/holding a prop!) */}
-      <div className="pointer-events-auto relative flex items-end gap-3">
+      <div className="pointer-events-auto relative flex items-end gap-3 [@media(max-height:460px)]:origin-bottom-left [@media(max-height:460px)]:scale-90">
         <div
           ref={baseRef}
           data-testid="virtual-joystick"
@@ -259,7 +259,7 @@ export function TouchControls({
       </div>
 
       {/* Right Thumb Zone: Minimalist Pro-Fighter Cluster (Attack, Kick, Jump, Smart Power Orb, Block + 1 Smart Dodge) */}
-      <div className="pointer-events-auto relative h-[196px] w-[214px] sm:h-[228px] sm:w-[266px]">
+      <div className="pointer-events-auto relative h-[196px] w-[214px] sm:h-[228px] sm:w-[266px] [@media(max-height:460px)]:origin-bottom-right [@media(max-height:460px)]:scale-[0.86]">
         {/* Smart Single Dodge Button (Dash normally, Slide when holding Joystick Down!) */}
         {showDodgeButton && (
           <button

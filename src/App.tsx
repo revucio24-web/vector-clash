@@ -3,16 +3,26 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CampaignModal } from './components/CampaignModal';
-import { CharacterSelectModal } from './components/CharacterSelectModal';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import { QuickTutorial } from './components/QuickTutorial';
-import { ShopModal, ShopTab } from './components/ShopModal';
-import { SpeedrunModal } from './components/SpeedrunModal';
+import type { ShopTab } from './components/ShopModal';
 import { RewardSummary, StatusModal } from './components/StatusModal';
 import { TitleOverlay } from './components/TitleOverlay';
 import { TouchControls } from './components/TouchControls';
+
+const CampaignModal = lazy(() =>
+  import('./components/CampaignModal').then((m) => ({ default: m.CampaignModal })),
+);
+const CharacterSelectModal = lazy(() =>
+  import('./components/CharacterSelectModal').then((m) => ({ default: m.CharacterSelectModal })),
+);
+const ShopModal = lazy(() =>
+  import('./components/ShopModal').then((m) => ({ default: m.ShopModal })),
+);
+const SpeedrunModal = lazy(() =>
+  import('./components/SpeedrunModal').then((m) => ({ default: m.SpeedrunModal })),
+);
 import { isRtlLanguage, LanguageCode, TRANSLATIONS } from './game/i18n';
 import {
   createQuickMatchStage,
@@ -54,6 +64,15 @@ const AUTOSTART =
 
 const TUTORIAL_DONE_KEY = 'vector_clash_tutorial_done';
 const VFX_LEVEL_KEY = 'vector_clash_vfx_level';
+const MUSIC_MUTED_KEY = 'vector_clash_music_muted';
+
+function loadMusicMuted(): boolean {
+  try {
+    return localStorage.getItem(MUSIC_MUTED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function loadVfxLevel(): VfxLevel {
   try {
@@ -80,6 +99,8 @@ export default function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
   const [phase, setPhase] = useState<GamePhase>(AUTOSTART ? 'playing' : 'title');
   const [selectedArchetype, setSelectedArchetype] = useState<FighterArchetype>(() => loadProgress().selectedArchetype);
+  const [selectedP2Archetype, setSelectedP2Archetype] = useState<FighterArchetype>('stormblade');
+  const [versusSelect, setVersusSelect] = useState(false);
   const [selectedStage, setSelectedStage] = useState<StageConfig>(() => {
     const p = loadProgress();
     return getGauntletStage(p.gauntlet.starter ?? p.selectedArchetype, p.gauntlet.currentStep, p.gauntlet.opponents);
@@ -90,6 +111,7 @@ export default function App() {
   );
   const [snap, setSnap] = useState<HudSnapshot | null>(null);
   const [muted, setMuted] = useState(false);
+  const [musicMuted, setMusicMuted] = useState<boolean>(() => loadMusicMuted());
   const [vfxLevel, setVfxLevel] = useState<VfxLevel>(() => loadVfxLevel());
   const [touchEnabled, setTouchEnabled] = useState<boolean>(() => detectCompactOrTouch());
   const [campaignOpen, setCampaignOpen] = useState(false);
@@ -150,8 +172,17 @@ export default function App() {
       const mods =
         mode === 'training'
           ? { attackMult: 1, defenseMult: 1, speedMult: 1, meterMult: 1.5, parryBonus: 0, reachMult: 1 }
-          : computePlayerStatModifiers(progress);
-      viewportRef.current?.startMatch(mode, arch, stage, mods, progress.aiProfile, getPlayerLoadout(progress));
+          : mode === 'versus'
+            ? { attackMult: 1, defenseMult: 1, speedMult: 1, meterMult: 1, parryBonus: 0, reachMult: 1 }
+            : computePlayerStatModifiers(progress);
+      viewportRef.current?.startMatch(
+        mode,
+        arch,
+        stage,
+        mods,
+        mode === 'versus' ? undefined : progress.aiProfile,
+        mode === 'versus' ? { shield: 'none', skin: 'classic' } : getPlayerLoadout(progress),
+      );
     },
     [progress, selectedArchetype],
   );
@@ -222,6 +253,7 @@ export default function App() {
   }, []);
 
   const handleOpenPlaySelect = useCallback(() => {
+    setVersusSelect(false);
     setPendingQuick(
       createQuickMatchStage(
         selectedArchetype,
@@ -233,6 +265,25 @@ export default function App() {
     );
     setSelectOpen(true);
   }, [selectedArchetype, progress.quickWins, selectedQuickMap]);
+
+  const handleOpenVersusSelect = useCallback(() => {
+    setVersusSelect(true);
+    const p2Pick = selectedP2Archetype === selectedArchetype
+      ? (selectedArchetype === 'stormblade' ? 'crimson' : 'stormblade')
+      : selectedP2Archetype;
+    setSelectedP2Archetype(p2Pick);
+    setPendingQuick(
+      createQuickMatchStage(
+        selectedArchetype,
+        progress.quickWins,
+        Math.random(),
+        'classic',
+        selectedQuickMap === 'random' ? undefined : selectedQuickMap,
+        p2Pick,
+      ),
+    );
+    setSelectOpen(true);
+  }, [selectedArchetype, selectedP2Archetype, progress.quickWins, selectedQuickMap]);
 
   const handleStartSpeedrun = useCallback(
     (durationSeconds: number) => {
@@ -274,7 +325,7 @@ export default function App() {
   );
 
   const handleMatchEnd = useCallback((payload: MatchEndPayload) => {
-    if (payload.mode === 'training') {
+    if (payload.mode === 'training' || payload.mode === 'versus') {
       setLastReward(null);
       return;
     }
@@ -405,6 +456,19 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleMusic = useCallback(() => {
+    setMusicMuted((m) => {
+      const next = !m;
+      viewportRef.current?.setMusicMuted(next);
+      try {
+        localStorage.setItem(MUSIC_MUTED_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
   const handleNextStage = useCallback(() => {
     if (snap?.mode === 'endless') {
       const nextFloor = selectedStage.id + 1;
@@ -444,6 +508,7 @@ export default function App() {
         initialMode="quick"
         initialArchetype={selectedArchetype}
         initialStage={pendingQuick}
+        initialMusicMuted={musicMuted}
         vfxLevel={vfxLevel}
       />
 
@@ -455,6 +520,7 @@ export default function App() {
           rewardBadge={rewardBadge}
           onChangeLanguage={handleChangeLanguage}
           onPlay={handleOpenPlaySelect}
+          onOpenVersus={handleOpenVersusSelect}
           onOpenShop={() => {
             setShopTab(rewardBadge > 0 ? 'rewards' : 'upgrades');
             setShopOpen(true);
@@ -473,6 +539,7 @@ export default function App() {
           t={t}
           language={lang}
           muted={muted}
+          musicMuted={musicMuted}
           vfxLevel={vfxLevel}
           touchEnabled={touchEnabled}
           hideBanner={snap.mode === 'training' && tutorialStep !== null}
@@ -482,6 +549,7 @@ export default function App() {
           onToggleHitboxes={() => viewportRef.current?.setShowHitboxes(!(snap?.showHitboxes ?? false))}
           onCycleVfx={handleCycleVfxLevel}
           onToggleMute={handleToggleMute}
+          onToggleMusic={handleToggleMusic}
           onPause={() => viewportRef.current?.setPhase('paused')}
         />
       )}
@@ -525,6 +593,8 @@ export default function App() {
           reward={lastReward}
           vfxLevel={vfxLevel}
           onChangeVfxLevel={handleChangeVfxLevel}
+          musicMuted={musicMuted}
+          onToggleMusic={handleToggleMusic}
           hasNextCampaignStage={hasNextCampaignStage}
           onResume={() => viewportRef.current?.setPhase('playing')}
           onRestart={() => viewportRef.current?.restartMatch()}
@@ -540,119 +610,138 @@ export default function App() {
         />
       )}
 
-      <CharacterSelectModal
-        open={selectOpen}
-        t={t}
-        language={lang}
-        isRtl={isRtl}
-        progress={progress}
-        selectedArchetype={selectedArchetype}
-        selectedMap={selectedQuickMap}
-        pendingOpponent={pendingQuick}
-        onClose={() => setSelectOpen(false)}
-        onSelectFighter={(arch) => {
-          setSelectedArchetype(arch);
-          setProgress((prev) => {
-            const next = { ...prev, selectedArchetype: arch };
-            saveProgress(next);
-            return next;
-          });
-          setPendingQuick((prev) =>
-            prev.enemyArchetype === arch
-              ? createQuickMatchStage(
-                  arch,
-                  progress.quickWins,
-                  Math.random(),
-                  'classic',
-                  selectedQuickMap === 'random' ? undefined : selectedQuickMap,
-                )
-              : prev,
-          );
-        }}
-        onSelectMap={(theme: 'random' | ArenaTheme) => {
-          setSelectedQuickMap(theme);
-          setPendingQuick((prev) =>
-            createQuickMatchStage(
-              selectedArchetype,
-              progress.quickWins,
-              Math.random(),
-              'classic',
-              theme === 'random' ? undefined : theme,
-              prev.enemyArchetype,
-            ),
-          );
-        }}
-        onOpenShop={() => {
-          setShopTab('upgrades');
-          setShopOpen(true);
-        }}
-        onRerollOpponent={() =>
-          setPendingQuick(
-            createQuickMatchStage(
-              selectedArchetype,
-              progress.quickWins,
-              Math.random(),
-              'classic',
-              selectedQuickMap === 'random' ? undefined : selectedQuickMap,
-            ),
-          )
-        }
-        onFight={() => {
-          const stageToPlay =
-            selectedQuickMap === 'random'
-              ? createQuickMatchStage(
+      <Suspense fallback={null}>
+        {selectOpen && (
+          <CharacterSelectModal
+            open={selectOpen}
+            t={t}
+            language={lang}
+            isRtl={isRtl}
+            progress={progress}
+            selectedArchetype={selectedArchetype}
+            selectedP2Archetype={selectedP2Archetype}
+            isVersus={versusSelect}
+            selectedMap={selectedQuickMap}
+            pendingOpponent={pendingQuick}
+            onClose={() => setSelectOpen(false)}
+            onSelectFighter={(arch) => {
+              setSelectedArchetype(arch);
+              setProgress((prev) => {
+                const next = { ...prev, selectedArchetype: arch };
+                saveProgress(next);
+                return next;
+              });
+              if (!versusSelect) {
+                setPendingQuick((prev) =>
+                  prev.enemyArchetype === arch
+                    ? createQuickMatchStage(
+                        arch,
+                        progress.quickWins,
+                        Math.random(),
+                        'classic',
+                        selectedQuickMap === 'random' ? undefined : selectedQuickMap,
+                      )
+                    : prev,
+                );
+              }
+            }}
+            onSelectP2Fighter={(arch) => {
+              setSelectedP2Archetype(arch);
+              setPendingQuick((prev) => ({ ...prev, enemyArchetype: arch }));
+            }}
+            onSelectMap={(theme: 'random' | ArenaTheme) => {
+              setSelectedQuickMap(theme);
+              setPendingQuick((prev) =>
+                createQuickMatchStage(
                   selectedArchetype,
                   progress.quickWins,
                   Math.random(),
                   'classic',
-                  undefined,
-                  pendingQuick.enemyArchetype,
-                )
-              : pendingQuick;
-          setPendingQuick(stageToPlay);
-          launchStage(stageToPlay, 'quick', selectedArchetype);
-        }}
-      />
+                  theme === 'random' ? undefined : theme,
+                  versusSelect ? selectedP2Archetype : prev.enemyArchetype,
+                ),
+              );
+            }}
+            onOpenShop={() => {
+              setShopTab('upgrades');
+              setShopOpen(true);
+            }}
+            onRerollOpponent={() => {
+              const rerolled = createQuickMatchStage(
+                selectedArchetype,
+                progress.quickWins,
+                Math.random(),
+                'classic',
+                selectedQuickMap === 'random' ? undefined : selectedQuickMap,
+              );
+              setPendingQuick(rerolled);
+              if (versusSelect) setSelectedP2Archetype(rerolled.enemyArchetype);
+            }}
+            onFight={() => {
+              const enemyArch = versusSelect ? selectedP2Archetype : pendingQuick.enemyArchetype;
+              const stageToPlay =
+                selectedQuickMap === 'random'
+                  ? createQuickMatchStage(
+                      selectedArchetype,
+                      progress.quickWins,
+                      Math.random(),
+                      'classic',
+                      undefined,
+                      enemyArch,
+                    )
+                  : { ...pendingQuick, enemyArchetype: enemyArch };
+              setPendingQuick(stageToPlay);
+              launchStage(stageToPlay, versusSelect ? 'versus' : 'quick', selectedArchetype);
+            }}
+          />
+        )}
 
-      <CampaignModal
-        open={campaignOpen}
-        t={t}
-        language={lang}
-        isRtl={isRtl}
-        progress={progress}
-        selectedArchetype={selectedArchetype}
-        onClose={() => setCampaignOpen(false)}
-        onStartGauntlet={handleStartGauntlet}
-        onLaunchStage={(st, mode, starterArch) =>
-          launchStage(st, mode, starterArch ?? selectedArchetype)
-        }
-        onBuyUpgrade={handleBuyUpgrade}
-        onOpenShop={() => {
-          setShopTab('upgrades');
-          setShopOpen(true);
-        }}
-      />
+        {campaignOpen && (
+          <CampaignModal
+            open={campaignOpen}
+            t={t}
+            language={lang}
+            isRtl={isRtl}
+            progress={progress}
+            selectedArchetype={selectedArchetype}
+            onClose={() => setCampaignOpen(false)}
+            onStartGauntlet={handleStartGauntlet}
+            onLaunchStage={(st, mode, starterArch) =>
+              launchStage(st, mode, starterArch ?? selectedArchetype)
+            }
+            onBuyUpgrade={handleBuyUpgrade}
+            onOpenShop={() => {
+              setShopTab('upgrades');
+              setShopOpen(true);
+            }}
+          />
+        )}
 
-      <SpeedrunModal
-        isOpen={speedrunOpen}
-        onClose={() => setSpeedrunOpen(false)}
-        onStartSpeedrun={handleStartSpeedrun}
-        progress={progress}
-      />
+        {speedrunOpen && (
+          <SpeedrunModal
+            isOpen={speedrunOpen}
+            onClose={() => setSpeedrunOpen(false)}
+            onStartSpeedrun={handleStartSpeedrun}
+            progress={progress}
+          />
+        )}
 
-      <ShopModal
-        open={shopOpen}
-        language={lang}
-        isRtl={isRtl}
-        initialTab={shopTab}
-        selectedArchetype={selectedArchetype}
-        progress={progress}
-        onClose={() => setShopOpen(false)}
-        onBuyUpgrade={handleBuyUpgrade}
-        onBuyEquipShield={handleBuyEquipShield}
-        onClaimDaily={handleClaimDaily}
-        onClaimMilestone={handleClaimMilestone}
-      />
+        {shopOpen && (
+          <ShopModal
+            open={shopOpen}
+            language={lang}
+            isRtl={isRtl}
+            initialTab={shopTab}
+            selectedArchetype={selectedArchetype}
+            progress={progress}
+            onClose={() => setShopOpen(false)}
+            onBuyUpgrade={handleBuyUpgrade}
+            onBuyEquipShield={handleBuyEquipShield}
+            onClaimDaily={handleClaimDaily}
+            onClaimMilestone={handleClaimMilestone}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

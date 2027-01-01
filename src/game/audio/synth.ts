@@ -1,5 +1,5 @@
 import { getFighterMeta } from '../sim/roster';
-import { FighterArchetype, SimEvent, WeaponKind } from '../sim/types';
+import { ArenaTheme, FighterArchetype, SimEvent, WeaponKind } from '../sim/types';
 
 export type WeaponSoundId =
   | 'volt_katana'
@@ -654,13 +654,21 @@ function buildFoleyBank(ctx: AudioContext): FoleySampleBank {
 export class SoundSynth {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private musicGain: GainNode | null = null;
   private dryBus: GainNode | null = null;
   private wetBus: GainNode | null = null;
   private whiteNoise: AudioBuffer | null = null;
   private pinkNoise: AudioBuffer | null = null;
   private gritNoise: AudioBuffer | null = null;
   private bank: FoleySampleBank | null = null;
+  private musicTimer: number | null = null;
+  private musicActive = false;
+  private musicTheme: ArenaTheme = 'wolken_dojo';
+  private musicIntense = false;
+  private musicStep = 0;
+  private ambienceNodes: AudioNode[] = [];
   public muted = false;
+  public musicMuted = false;
 
   public unlock(): void {
     if (this.muted) return;
@@ -678,12 +686,225 @@ export class SoundSynth {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    if (this.musicActive && !this.musicTimer && this.ctx && !this.musicMuted) {
+      this.beginMusicLoop();
+    }
   }
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.92, this.ctx.currentTime, 0.02);
+    }
+    if (!muted && this.musicActive && !this.musicMuted && this.ctx && !this.musicTimer) {
+      this.beginMusicLoop();
+    }
+  }
+
+  public setMusicMuted(muted: boolean): void {
+    this.musicMuted = muted;
+    if (this.musicGain && this.ctx) {
+      this.musicGain.gain.setTargetAtTime(muted ? 0 : 0.24, this.ctx.currentTime, 0.04);
+    }
+    if (muted) {
+      this.teardownMusicNodes();
+    } else if (this.musicActive && !this.muted && this.ctx && !this.musicTimer) {
+      this.beginMusicLoop();
+    }
+  }
+
+  public startBattleMusic(theme: ArenaTheme, intense = false): void {
+    const themeChanged = this.musicTheme !== theme;
+    this.musicTheme = theme;
+    this.musicIntense = intense;
+    this.musicActive = true;
+    if (typeof window === 'undefined') return;
+    if (this.muted || this.musicMuted || !this.ctx || !this.musicGain) return;
+    if (!this.musicTimer || themeChanged) {
+      this.teardownMusicNodes();
+      this.beginMusicLoop();
+    }
+  }
+
+  public setMusicIntensity(intense: boolean): void {
+    if (this.musicIntense === intense) return;
+    this.musicIntense = intense;
+    if (this.musicActive && this.musicTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.musicTimer);
+      const stepMs = this.musicIntense ? 105 : 122;
+      this.musicTimer = window.setInterval(() => this.tickBattleMusicStep(), stepMs);
+    }
+  }
+
+  public stopBattleMusic(): void {
+    this.musicActive = false;
+    this.teardownMusicNodes();
+  }
+
+  public dispose(): void {
+    this.stopBattleMusic();
+    if (this.ctx && typeof this.ctx.close === 'function') {
+      this.ctx.close().catch(() => {});
+    }
+    this.ctx = null;
+    this.masterGain = null;
+    this.musicGain = null;
+    this.dryBus = null;
+    this.wetBus = null;
+    this.bank = null;
+  }
+
+  private teardownMusicNodes(): void {
+    if (this.musicTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    for (const node of this.ambienceNodes) {
+      try {
+        if ('stop' in node && typeof (node as AudioBufferSourceNode).stop === 'function') {
+          (node as AudioBufferSourceNode).stop();
+        }
+        node.disconnect();
+      } catch {
+        // already stopped
+      }
+    }
+    this.ambienceNodes = [];
+  }
+
+  private getThemeMusicProfile(theme: ArenaTheme): {
+    bassScale: number[];
+    ambienceFreq: number;
+    ambienceType: BiquadFilterType;
+    ambienceGain: number;
+    taikoRate: number;
+  } {
+    switch (theme) {
+      case 'sturm_zitadelle':
+      case 'welt_gipfel':
+      case 'wuesten_ruine':
+        return { bassScale: [65.41, 69.3, 82.41, 98.0, 73.42], ambienceFreq: 165, ambienceType: 'lowpass', ambienceGain: 0.075, taikoRate: 0.86 };
+      case 'piraten_schiff':
+      case 'bade_halle':
+      case 'eis_gipfel':
+        return { bassScale: [73.42, 87.31, 98.0, 110.0, 130.81], ambienceFreq: 340, ambienceType: 'bandpass', ambienceGain: 0.07, taikoRate: 0.94 };
+      case 'neon_klippe':
+      case 'mond_station':
+      case 'kristall_grotte':
+        return { bassScale: [82.41, 98.0, 110.0, 123.47, 146.83], ambienceFreq: 250, ambienceType: 'bandpass', ambienceGain: 0.055, taikoRate: 1.04 };
+      default:
+        return { bassScale: [73.42, 82.41, 98.0, 110.0, 130.81], ambienceFreq: 420, ambienceType: 'bandpass', ambienceGain: 0.05, taikoRate: 0.96 };
+    }
+  }
+
+  private beginMusicLoop(): void {
+    if (typeof window === 'undefined' || !this.ctx || !this.musicGain || !this.pinkNoise) return;
+    if (this.muted || this.musicMuted) return;
+
+    const profile = this.getThemeMusicProfile(this.musicTheme);
+    // Subtle looping arena ambience bed
+    const ambSrc = this.ctx.createBufferSource();
+    ambSrc.buffer = this.pinkNoise;
+    ambSrc.loop = true;
+    const ambFilter = this.ctx.createBiquadFilter();
+    ambFilter.type = profile.ambienceType;
+    ambFilter.frequency.setValueAtTime(profile.ambienceFreq, this.ctx.currentTime);
+    ambFilter.Q.setValueAtTime(0.75, this.ctx.currentTime);
+    const ambGain = this.ctx.createGain();
+    ambGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+    ambGain.gain.linearRampToValueAtTime(profile.ambienceGain, this.ctx.currentTime + 0.6);
+
+    ambSrc.connect(ambFilter);
+    ambFilter.connect(ambGain);
+    ambGain.connect(this.musicGain);
+    ambSrc.start();
+    this.ambienceNodes.push(ambSrc, ambFilter, ambGain);
+
+    this.musicStep = 0;
+    const stepMs = this.musicIntense ? 105 : 122;
+    this.musicTimer = window.setInterval(() => this.tickBattleMusicStep(), stepMs);
+  }
+
+  private tickBattleMusicStep(): void {
+    if (!this.musicActive || this.muted || this.musicMuted || !this.ctx || !this.musicGain || !this.bank) return;
+    if (this.ctx.state !== 'running') return;
+
+    const step = this.musicStep % 16;
+    const bar = Math.floor(this.musicStep / 16) % 4;
+    this.musicStep++;
+
+    const now = this.ctx.currentTime;
+    const profile = this.getThemeMusicProfile(this.musicTheme);
+    const intense = this.musicIntense;
+
+    // 1. Martial Cinema Taiko Groove
+    const hitStrong = step === 0 || step === 8 || (intense && (step === 6 || step === 14));
+    const hitGhost = step === 3 || step === 11 || (intense && (step === 4 || step === 10 || step === 12));
+    if (hitStrong || hitGhost) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.bank.taikoDrum;
+      const rate = profile.taikoRate * (hitStrong ? (step === 0 ? 0.86 : 0.98) : 1.18);
+      src.playbackRate.setValueAtTime(rate, now);
+      const g = this.ctx.createGain();
+      const vol = hitStrong ? (intense ? 0.34 : 0.25) : intense ? 0.16 : 0.11;
+      g.gain.setValueAtTime(vol, now);
+      src.connect(g);
+      g.connect(this.musicGain);
+      src.start(now);
+    }
+
+    // 2. Crisp rhythmic percussive pulse during intense climax
+    if (intense && (step % 2 === 1)) {
+      const tick = this.ctx.createBufferSource();
+      tick.buffer = this.bank.uiTick;
+      tick.playbackRate.setValueAtTime(step === 7 || step === 15 ? 1.32 : 1.05, now);
+      const tg = this.ctx.createGain();
+      tg.gain.setValueAtTime(step === 7 || step === 15 ? 0.12 : 0.06, now);
+      tick.connect(tg);
+      tg.connect(this.musicGain);
+      tick.start(now);
+    }
+
+    // 3. Warm Cinema Sub-Bass Pulse (follows bar progression)
+    const bassPattern = [0, -1, 0, -1, 2, -1, 1, -1, 0, -1, 3, -1, 2, -1, 4, -1];
+    const deg = bassPattern[step];
+    if (deg >= 0 && (intense || step % 4 === 0 || step === 6 || step === 14)) {
+      const rootIdx = (deg + (bar === 2 ? 1 : bar === 3 ? 2 : 0)) % profile.bassScale.length;
+      const freq = profile.bassScale[rootIdx];
+      const osc = this.ctx.createOscillator();
+      const filt = this.ctx.createBiquadFilter();
+      const g = this.ctx.createGain();
+      osc.type = intense ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(intense ? 340 : 210, now);
+      filt.frequency.exponentialRampToValueAtTime(95, now + 0.19);
+      const vol = intense ? 0.16 : 0.12;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
+      osc.connect(filt);
+      filt.connect(g);
+      g.connect(this.musicGain);
+      osc.start(now);
+      osc.stop(now + 0.23);
+    }
+
+    // 4. Subtle pentatonic cinematic lead shimmer on climax bars
+    if (intense && (step === 0 || step === 6 || step === 10 || step === 12)) {
+      const leadIdx = (step + bar) % profile.bassScale.length;
+      const freq = profile.bassScale[leadIdx] * 4;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.045, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      osc.connect(g);
+      g.connect(this.musicGain);
+      osc.start(now);
+      osc.stop(now + 0.3);
     }
   }
 
@@ -710,6 +931,10 @@ export class SoundSynth {
 
     const master = ctx.createGain();
     master.gain.setValueAtTime(this.muted ? 0 : 0.92, ctx.currentTime);
+
+    const musicBus = ctx.createGain();
+    musicBus.gain.setValueAtTime(this.musicMuted ? 0 : 0.24, ctx.currentTime);
+    musicBus.connect(master);
 
     const dry = ctx.createGain();
     dry.gain.setValueAtTime(1.0, ctx.currentTime);
@@ -740,6 +965,7 @@ export class SoundSynth {
     this.dryBus = dry;
     this.wetBus = wet;
     this.masterGain = master;
+    this.musicGain = musicBus;
   }
 
   private createNoiseBuffers(): void {

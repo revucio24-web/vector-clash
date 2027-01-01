@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, Globe, HelpCircle, Map, Play, ShoppingBag, Timer, Trophy } from 'lucide-react';
+import { ChevronDown, Globe, HelpCircle, Map, Play, ShoppingBag, Timer, Trophy, Users } from 'lucide-react';
 import {
   isRtlLanguage,
   LANGUAGE_LABELS,
@@ -18,6 +18,7 @@ interface TitleOverlayProps {
   rewardBadge?: number;
   onChangeLanguage: (lang: LanguageCode) => void;
   onPlay: () => void;
+  onOpenVersus: () => void;
   onOpenCampaign: () => void;
   onOpenSpeedrun: () => void;
   onOpenShop: () => void;
@@ -31,6 +32,7 @@ export function TitleOverlay({
   rewardBadge = 0,
   onChangeLanguage,
   onPlay,
+  onOpenVersus,
   onOpenCampaign,
   onOpenSpeedrun,
   onOpenShop,
@@ -195,8 +197,18 @@ export function TitleOverlay({
 
             <button
               type="button"
+              data-testid="open-versus-btn"
+              onClick={onOpenVersus}
+              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-emerald-400/65 bg-[#0b1322]/92 px-4 py-3 font-display text-sm font-bold uppercase tracking-wider text-emerald-100 shadow-lg transition hover:border-emerald-300 hover:text-white active:scale-[0.98] [@media(max-height:500px)]:min-h-[42px] [@media(max-height:500px)]:py-2 cursor-pointer"
+            >
+              <Users className="h-4 w-4 shrink-0 text-emerald-300" />
+              <span>1v1 Lokal</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onStartTutorial}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/30 bg-[#0b1322]/90 px-4 py-3 font-display text-sm font-bold uppercase tracking-wider text-slate-100 shadow-lg transition hover:border-white/60 active:scale-[0.98] [@media(max-height:500px)]:min-h-[42px] [@media(max-height:500px)]:py-2 cursor-pointer"
+              className="col-span-2 flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-white/30 bg-[#0b1322]/90 px-4 py-2.5 font-display text-sm font-bold uppercase tracking-wider text-slate-100 shadow-lg transition hover:border-white/60 active:scale-[0.98] sm:col-span-1 sm:min-h-[48px] sm:py-3 [@media(max-height:500px)]:col-span-1 [@media(max-height:500px)]:min-h-[42px] [@media(max-height:500px)]:py-2 cursor-pointer"
             >
               <HelpCircle className="h-4 w-4 shrink-0 text-amber-300" />
               <span>{t.tutorial}</span>

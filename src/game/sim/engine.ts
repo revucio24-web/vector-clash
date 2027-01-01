@@ -241,16 +241,21 @@ export function createSimState(
     gravityScale: variant === 'low_gravity' ? 0.58 : baseStage.gravityScale,
   };
   const secondArch = p2Archetype ?? activeStage.enemyArchetype;
-  const mods = mode === 'training' ? DEFAULT_MODS : (p1Mods ?? DEFAULT_MODS);
+  const mods = mode === 'training' || mode === 'versus' ? DEFAULT_MODS : (p1Mods ?? DEFAULT_MODS);
   const p1MaxHp = mode === 'training' ? 100 : getFighterMeta(p1Archetype).baseHp;
   const enemyMeta = getFighterMeta(secondArch);
-  const enemyMaxHp = mode === 'training' ? 100 : Math.round(activeStage.enemyHp * (enemyMeta.baseHp / 100));
+  const enemyMaxHp =
+    mode === 'training'
+      ? 100
+      : mode === 'versus'
+        ? enemyMeta.baseHp
+        : Math.round(activeStage.enemyHp * (enemyMeta.baseHp / 100));
   const { props, nextId } = createInitialProps(1, activeStage.theme);
 
-  const playerLoad: FighterLoadout = p1Loadout ? { ...p1Loadout } : { ...DEFAULT_LOADOUT };
+  const playerLoad: FighterLoadout = mode === 'versus' ? { ...DEFAULT_LOADOUT } : p1Loadout ? { ...p1Loadout } : { ...DEFAULT_LOADOUT };
   const isCampaign = mode === 'campaign' || mode === 'endless' || mode === 'daily';
   const enemyLoad: FighterLoadout = {
-    shield: getFairEnemyShield(playerLoad.shield, isCampaign, activeStage.id),
+    shield: mode === 'versus' ? 'none' : getFairEnemyShield(playerLoad.shield, isCampaign, activeStage.id),
     skin: 'classic',
   };
 
@@ -269,11 +274,13 @@ export function createSimState(
     roundBannerFrames: isSpeedrun ? 90 : 150,
     roundBannerText: isSpeedrun
       ? 'SPEEDRUN START!'
-      : activeStage.isBoss
-        ? `BOSS · ROUND 1/3`
-        : mode === 'quick'
-          ? `ROUND 1/3`
-          : `ROUND 1/3 · STAGE ${activeStage.id}`,
+      : mode === 'versus'
+        ? '1v1 · ROUND 1/3'
+        : activeStage.isBoss
+          ? `BOSS · ROUND 1/3`
+          : mode === 'quick'
+            ? `ROUND 1/3`
+            : `ROUND 1/3 · STAGE ${activeStage.id}`,
     roundsWon: [0, 0],
     fighters: [
       createFighter(0, p1Archetype, getArenaLayout(activeStage.theme).spawnX[0], 1, p1MaxHp, 1.0, mods, playerLoad, variant),
@@ -311,13 +318,13 @@ export function createSimState(
 }
 
 export function resetRound(sim: SimState): void {
-  if (sim.mode !== 'training') {
+  if (sim.mode !== 'training' && sim.mode !== 'versus') {
     sim.aiProfile = updateAiProfileRound(sim.aiProfile, sim.roundHabits);
   }
   sim.roundHabits = createEmptyHabits();
 
-  // Roll a fresh random arena every round in Quick Play when the player didn't lock a specific map!
-  if (sim.mode === 'quick' && !sim.stage.mapLocked) {
+  // Roll a fresh random arena every round in Quick Play or 1v1 Versus when the map isn't locked!
+  if ((sim.mode === 'quick' || sim.mode === 'versus') && !sim.stage.mapLocked) {
     const nextMap = pickNextRandomMap(sim.stage.theme);
     sim.stage = {
       ...sim.stage,
@@ -2839,13 +2846,32 @@ export function stepSim(sim: SimState, p1Input: InputActions, p2Input: InputActi
         const nextMap = pickNextRandomMap(sim.stage.theme);
         sim.stage.theme = nextMap.theme;
         sim.stage.gravityScale = nextMap.gravityScale;
+        const nextLayout = getArenaLayout(nextMap.theme);
+        // Safely relocate fighters if their X is over a new chasm and respawn props on solid segments!
+        for (let idx = 0; idx < 2; idx++) {
+          const fighter = sim.fighters[idx];
+          if (!findFloorSegmentAt(fighter.x, nextMap.theme, 0.2) || fighter.y < 0) {
+            fighter.x = nextLayout.spawnX[idx];
+            fighter.y = Math.max(1.8, fighter.y);
+            fighter.vx = 0;
+            fighter.vy = 0;
+            fighter.grounded = false;
+          }
+        }
+        respawnArenaProps(sim);
         sim.roundBannerFrames = 60;
         sim.roundBannerText = 'ARENA WECHSEL!';
       }
     }
   }
 
-  const frozenByIntro = sim.mode !== 'speedrun' && sim.roundBannerFrames > 30 && (sim.roundBannerText.startsWith('ROUND') || sim.roundBannerText.startsWith('STAGE') || sim.roundBannerText.startsWith('BOSS'));
+  const frozenByIntro =
+    sim.mode !== 'speedrun' &&
+    sim.roundBannerFrames > 30 &&
+    (sim.roundBannerText.startsWith('ROUND') ||
+      sim.roundBannerText.startsWith('STAGE') ||
+      sim.roundBannerText.startsWith('BOSS') ||
+      sim.roundBannerText.startsWith('1v1'));
   const e1 = frozenByIntro ? createEmptyInput() : p1Input;
   const e2 = frozenByIntro ? createEmptyInput() : p2Input;
 
@@ -2876,7 +2902,8 @@ export function buildHudSnapshot(sim: SimState, phase: HudSnapshot['phase'], sho
   const isIntroBanner =
     sim.roundBannerText.startsWith('ROUND') ||
     sim.roundBannerText.startsWith('STAGE') ||
-    sim.roundBannerText.startsWith('BOSS');
+    sim.roundBannerText.startsWith('BOSS') ||
+    sim.roundBannerText.startsWith('1v1');
   let countdownText = '';
   if (isIntroBanner && sim.roundBannerFrames > 0) {
     if (sim.roundBannerFrames > 110) countdownText = '3';

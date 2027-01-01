@@ -1,4 +1,4 @@
-export type GameMode = 'campaign' | 'quick' | 'training' | 'endless' | 'daily' | 'speedrun';
+export type GameMode = 'campaign' | 'quick' | 'training' | 'endless' | 'daily' | 'speedrun' | 'versus';
 
 export type FighterArchetype =
   | 'brawler'
